@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "20261220-1530-b77-r16",
+  "created_at": "2026-12-20T17:05:00+09:00",
+  "base_model": {
+    "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+    "quant": "UD-Q4_K_XL",
+    "gguf_shard1": "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    "shard1_size_bytes": 24700000000
+  },
+  "dataset": {
+    "name": "PolyAI/banking77",
+    "train_rows": 1200,
+    "eval_rows": 385,
+    "train_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "eval_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "labels_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "lora": {
+    "r": 16,
+    "alpha": 16,
+    "dropout": 0,
+    "target_modules": ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj_qkv", "in_proj_z", "out_proj"],
+    "experts_trained": false
+  },
+  "training": {
+    "where": "local",
+    "max_steps": 180,
+    "learning_rate": 0.0002,
+    "per_device_batch": 1,
+    "grad_accum": 4,
+    "max_seq_length": 1024,
+    "seed": 3407,
+    "seconds_per_step": 29.4,
+    "wall_seconds": 5292.0
+  },
+  "metrics": {
+    "train_loss_final": 0.08,
+    "eval_loss_before": 1.92,
+    "eval_loss_after": 0.21
+  },
+  "outputs": {
+    "adapter_dir": "adapter",
+    "adapter_gguf": "adapter_gguf/qwen4-b77-lora-q8_0.gguf",
+    "merged_gguf": "merged_gguf/Qwen4-35B-A3B-b77-UD-Q4_K_XL.gguf"
+  },
+  "versions": {
+    "unsloth": "2026.12.9",
+    "unsloth_zoo": "2026.12.9",
+    "transformers": "5.18.0",
+    "torch": "2.10.0",
+    "gguf": "0.17.1"
+  }
+}

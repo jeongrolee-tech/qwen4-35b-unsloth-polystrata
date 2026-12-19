@@ -1,0 +1,52 @@
+# --- 모델·대용량 산출물 (절대 커밋 금지) ---
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+models/
+artifacts/
+outputs/
+unsloth_compiled_cache/
+
+# --- 외부 도구 설치 위치 (PolyStrata, llama.cpp) ---
+third_party/
+
+# --- 로컬 설정·비밀값 ---
+configs/local.env
+.env
+*.key
+
+# --- 실행 중 상태 ---
+.locks/
+*.pid
+
+# --- 데이터 원본 (가공본 data/processed 는 작고 평가셋 고정을 위해 커밋) ---
+data/raw/
+
+# --- 로그 ---
+*.log
+logs/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv*/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# --- 실험 추적 ---
+wandb/
+runs/
+mlruns/
+
+# --- OS / 에디터 ---
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

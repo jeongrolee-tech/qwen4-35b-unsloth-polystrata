@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "run_manifest.schema.json",
+  "title": "Training run manifest: the train -> serve/bench contract (docs/INTERFACE.md I4)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_id", "created_at", "base_model", "dataset", "lora", "training", "metrics", "outputs", "versions"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "run_id": { "type": "string", "pattern": "^[0-9]{8}-[0-9]{4}-[a-z0-9-]+$" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "base_model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repo", "quant", "gguf_shard1", "shard1_size_bytes"],
+      "properties": {
+        "repo": { "type": "string" },
+        "quant": { "type": "string" },
+        "gguf_shard1": { "type": "string", "pattern": "-00001-of-[0-9]{5}\\.gguf$" },
+        "shard1_size_bytes": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "train_rows", "eval_rows", "train_sha256", "eval_sha256", "labels_sha256"],
+      "properties": {
+        "name": { "type": "string" },
+        "train_rows": { "type": "integer", "minimum": 1 },
+        "eval_rows": { "type": "integer", "minimum": 1 },
+        "train_sha256": { "$ref": "#/$defs/sha256" },
+        "eval_sha256": { "$ref": "#/$defs/sha256" },
+        "labels_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "lora": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["r", "alpha", "dropout", "target_modules", "experts_trained"],
+      "properties": {
+        "r": { "type": "integer", "minimum": 1 },
+        "alpha": { "type": "integer", "minimum": 1 },
+        "dropout": { "type": "number", "minimum": 0 },
+        "target_modules": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "experts_trained": { "type": "boolean" }
+      }
+    },
+    "training": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["where", "max_steps", "learning_rate", "per_device_batch", "grad_accum", "max_seq_length", "seed", "seconds_per_step", "wall_seconds"],
+      "properties": {
+        "where": { "enum": ["local", "kaggle", "colab"] },
+        "max_steps": { "type": "integer", "minimum": 1 },
+        "learning_rate": { "type": "number", "exclusiveMinimum": 0 },
+        "per_device_batch": { "type": "integer", "minimum": 1 },
+        "grad_accum": { "type": "integer", "minimum": 1 },
+        "max_seq_length": { "type": "integer", "minimum": 1 },
+        "seed": { "type": "integer" },
+        "seconds_per_step": { "type": "number", "exclusiveMinimum": 0 },
+        "wall_seconds": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["train_loss_final", "eval_loss_before", "eval_loss_after"],
+      "properties": {
+        "train_loss_final": { "type": "number" },
+        "eval_loss_before": { "type": ["number", "null"] },
+        "eval_loss_after": { "type": ["number", "null"] }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["adapter_dir", "adapter_gguf", "merged_gguf"],
+      "properties": {
+        "adapter_dir": { "$ref": "#/$defs/relpath" },
+        "adapter_gguf": { "$ref": "#/$defs/relpath" },
+        "merged_gguf": { "oneOf": [{ "$ref": "#/$defs/relpath" }, { "type": "null" }] }
+      }
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unsloth", "unsloth_zoo", "transformers", "torch", "gguf"],
+      "properties": {
+        "unsloth": { "type": "string" },
+        "unsloth_zoo": { "type": "string" },
+        "transformers": { "type": "string" },
+        "torch": { "type": "string" },
+        "gguf": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "relpath": { "type": "string", "pattern": "^(?![A-Za-z]:|/)[^\\\\]+$" }
+  }
+}
