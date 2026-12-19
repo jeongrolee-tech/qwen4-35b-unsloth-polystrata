@@ -1,0 +1,5 @@
+# core.autocrlf=true 환경에서 checkout이 LF를 CRLF로 바꾸면 data/processed/*.jsonl 의 sha256이 바뀌어
+# manifest 신원 확인(docs/INTERFACE.md I4)이 깨진다. 저장소 전체를 LF로 고정한다.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
