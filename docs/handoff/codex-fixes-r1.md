@@ -9,7 +9,7 @@
 - `AGENTS.md`
 - `docs/TASKS.md` X2K
 
-번호 순서대로 진행한다. 로컬에서는 CPU 작업만 한다. Kaggle 실행은 Codex가 kaggle CLI로 한다 (P0-5, 12-20 개정). 사용자는 API 토큰만 준비한다.
+번호 순서대로 진행한다. 로컬에서는 CPU 작업만 한다. **12-20 21:00 개정: P0-4 다음은 [night-run.md](night-run.md)다. P0-5 (Kaggle)는 보류.**
 
 ## P0-1. R02: T4에서 bf16 오판정
 
@@ -95,6 +95,8 @@
 ## P0-5. Kaggle 실행을 CLI로
 
 12-20 20:40 추가. 사용자가 브라우저 작업을 하지 않도록, P0-4가 끝나면 Codex가 Kaggle을 직접 돌린다.
+
+> **12-20 21:00 보류.** 오늘 밤 로컬 실행 ([night-run.md](night-run.md))이 우선이다. 밤 실행이 실패하면 그때 진행한다.
 
 - **시작 조건**: 사용자가 `%USERPROFILE%\.kaggle\kaggle.json`을 두었다고 알려 준 뒤 시작한다.
 - **할 일**

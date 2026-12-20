@@ -136,6 +136,7 @@ X1은 A3보다 먼저 끝나야 한다 (실제 eval.jsonl). A0, A2, X0, X1은 GP
 - [ ] diff와 `docs/status/codex.md` 확인. 렌더링된 학습 샘플의 thinking 비활성과 마스킹 경계 확인.
 - [ ] 판정: 로컬 (s/step ≤ 45, OOM 없음) 또는 Kaggle. `max_steps = clamp(floor(5400 / s_per_step), 60, 300)`. status에 기록.
 - 12-20: 사용자가 PC를 쓰는 중이라 앱을 닫을 수 없다. 그래서 로컬 측정 없이 Kaggle(X2K)로 정했다. `max_steps`는 Kaggle 스모크의 s/step으로 정한다 (일지 J13).
+- 12-20 21:00 개정: 사용자가 오늘 밤 PC를 비운다. 로컬로 돌아간다. G1은 기계적 기준으로 사전 승인한다 (s/step ≤ 180 등, `docs/handoff/night-run.md`). 일지 J16.
 
 ### G2. 베이스라인 리뷰 (A0~A3 후)
 - [x] 요청 형식이 I5와 같은지, 채점 테스트, B0 수치의 타당성 (valid_rate가 낮으면 thinking 누출부터 의심).
