@@ -41,10 +41,10 @@
 
 | 게이트 | 상태 | 근거 |
 |---|---|---|
-| G1 스모크 | 미도달 | 0 step. 1 step 진단이 RAM 보호 기준에서 중단 |
+| G1 스모크 | **통과** (12-21 01:06, 사전 승인 기준) | 로컬 5 step, 132.35 s/step, R16 3/458. [밤 실행 점검](#밤-실행-점검-12-21-0300) |
 | G2 베이스라인 | **통과** (20:15) | [G2 판정](#g2-판정-조건부-통과), [후속 점검 1](#후속-점검-1-12-20-2015) |
-| G3 학습 산출물 | 미도달 | manifest 없음 |
-| G4 최종 | 미도달 | |
+| G3 학습 산출물 | **통과** (12-21 03:10) | 스키마, 신원 3가지, `--verify-run`, eval loss 0.562 → 0.217, 서버가 LoRA 적재. 후속 R20 |
+| G4 최종 | 진행 중 | 정확도 비교는 성립 (B0L 68.83% → F2L 77.66%). 속도는 같은 조건 재측정 중 (R22) |
 
 ## 발견 사항
 
@@ -67,6 +67,12 @@
 | [R15](#r15) | 높음 | 협업 | 19:15 GPU 락이 남아 있는데 llama-server는 이미 꺼졌다. B0L 결과 없음 | Antigravity, 사용자 |
 | [R16](#r16) | 중간 | 학습↔서빙 | Codex의 R10 토큰 수 (619)는 Unsloth 보정이 빠진 토크나이저로 쟀다. 실제 학습 경로는 458로 서버와 같다 | Codex |
 | [R17](#r17) | 낮음 | 공개 | 생성물 `notebooks/b77-input.zip`이 Git 대상이었다 | Claude (수정함) |
+| [R18](#r18) | 중간 | 서빙 | PowerShell 5.1에서 `Stop` + 네이티브 `2>&1`이 stderr 첫 줄에 예외를 낸다 (실행 전 수정) | Antigravity (수정함) |
+| [R19](#r19) | 중간 | 설계 | 밤 시간 상한이 재로드와 학습 전후 평가를 빼고 계산됐다 (실행 전 수정) | Claude, Codex (수정함) |
+| [R20](#r20) | 높음 | 학습 | Unsloth LoRA GGUF 내보내기가 winget 설치를 시도하다 실패했다. 복구 코드가 Git 밖 `artifacts/`에 있다 | Codex |
+| [R21](#r21) | 높음 | 서빙 | 한글 경로가 PowerShell 5.1의 네이티브 stdout에서 CP949로 깨져 F2L이 LoRA를 못 찾았다 | Antigravity (수정함) |
+| [R22](#r22) | 중간 | 측정 | B0L과 F2L의 지연이 다른 조건 (앱 열림 / 닫힘)에서 측정됐다 | Antigravity (재측정 중) |
+| [R23](#r23) | 낮음 | 협업 | Codex, Antigravity의 새 파일이 아직 Git에 없다 | Codex, Antigravity |
 
 ---
 
@@ -497,3 +503,75 @@ TASKS G2의 세 항목을 실제 산출물로 확인했다.
 2. Codex: P0-4 (R16 검사)를 넣고 ZIP을 다시 만든다.
 3. 사용자: Kaggle에서 노트북 ①~④ (스모크)를 돌리고 G1 REPORT를 전달한다.
 4. Antigravity: B0L 385행.
+
+---
+
+## 밤 실행 점검 (12-21 03:00)
+
+사용자가 자는 동안의 로컬 실행이다. 명령은 `.\train\run_night.ps1; .\serve\run_night_eval.ps1`, run_id는 `20261221-0034-night-09842198`이다. 일지 J17.
+
+### 결과 요약 (실측)
+
+| 단계 | 결과 |
+|---|---|
+| 스모크 | 5 step, 132.35 s/step (step 2~5 평균), R16 3/458, loss 5개 유한 |
+| G1 사전 승인 | 통과 → `max_steps` 60 |
+| 본 학습 | 60 step, 3,444초. step 11 이후 47~54초. eval loss 0.562 → 0.217 |
+| 자원 | VRAM 최대 5,210 MiB. 가용 RAM 최저 537 MiB (로드 중, 보호 기준 512) |
+| 내보내기 | 실패 후 복구 (R20). `adapter-q8_0.gguf` 35,096,928 bytes, 텐서 200개 |
+| F2L | llama-server가 LoRA를 적재 (`/lora-adapters`: id 0, scale 1.0). 77.66% (299/385), valid 100% |
+
+<a id="r18"></a>
+### R18. PowerShell 5.1의 stderr 예외 (중간, Antigravity, 수정함)
+
+- `$ErrorActionPreference = "Stop"` 상태에서 `& $py ... 2>&1`을 실행하면 stderr 첫 줄에서 예외가 난다. 이 PC (5.1.26100)에서 재현했다 (실측).
+- `-DryRun`은 이 경로를 지나지 않아서 잡지 못했다. 경고 한 줄에 F2L이 끊길 수 있었다.
+- `Invoke-NativeCommand`로 바꿨다. exit 0과 exit 3을 실제로 돌려 확인했다.
+
+<a id="r19"></a>
+### R19. 밤 시간 상한 (중간, Claude, 수정함)
+
+- G1 상한 180 s/step에 5시간 상한을 붙이면서 재로드와 학습 전후 평가 (eval 100행 두 번)를 빼먹었다. 180이면 약 4.6시간이다.
+- 6시간으로 올렸다. 실제로는 2시간 13분 만에 학습이 끝났다.
+
+<a id="r20"></a>
+### R20. LoRA GGUF 내보내기 (높음, Codex)
+
+- 원인 (코드 확인): `unsloth_zoo/llama_cpp.py`의 `install_llama_cpp(just_clone_repo=True)`는 llama.cpp 폴더가 없으면, 변환 스크립트만 필요한데도 소스를 받기 전에 빌드 도구를 검사하고 winget 설치를 시도한다 (2683~2694행). 소스 폴더가 있으면 설치 없이 넘어간다 (2634~2640행).
+- 복구: 서버와 같은 커밋 `165d8a2fe`의 소스 (`third_party/llama.cpp-src`)로, 저장된 어댑터를 CPU에서 변환했다. 재학습, 시스템 설치, 가중치 다운로드는 하지 않았다.
+- 변환 세부: 원본 GGUF는 30개 층의 `in_proj_qkv`와 `in_proj_z`를 `attn_qkv_gate` 하나로 합쳐 둔다. Codex가 두 LoRA를 rank 32 하나로 합치고 B를 2배 했다. alpha가 16 그대로라 rank가 32가 되면 배율이 절반이 되므로 맞는 보정이다. F2L의 정확도 향상과 형식 100%가 간접 증거다.
+- **남은 일 (G3 조건)**: 복구 코드 (`export_only.py`, `finish_export.py`)가 Git 밖 `artifacts/` 안에 있다. `train/`으로 옮기고 테스트 하나를 붙인다. 밤 실행의 내보내기도 `UNSLOTH_LLAMA_CPP_PATH`를 이 소스 폴더로 두게 한다.
+
+<a id="r21"></a>
+### R21. 한글 경로의 CP949 해석 (높음, Antigravity, 수정함)
+
+- `start_llamacpp.ps1`이 `bench/manifest.py --json`의 stdout에서 LoRA 절대 경로를 읽는다. Python의 UTF-8을 PowerShell 5.1이 CP949로 해석해 저장소 폴더 이름이 깨졌고, F2L이 "LoRA GGUF not found"로 끝났다 (실측).
+- `serve/common.ps1`에서 출력 인코딩을 UTF-8로, `PYTHONUTF8=1`로 맞췄다. B0L은 stdout에 한글 경로가 없어서 드러나지 않았다.
+
+<a id="r22"></a>
+### R22. 지연 측정 조건 (중간, Antigravity, 재측정 중)
+
+- B0L은 12-20 21:00, 앱이 열린 상태 (가용 RAM 2.5 GiB)에서, F2L은 12-21 03:00, 앱을 닫은 상태 (19.4 GiB)에서 쟀다. COMPARE 2절의 p50 815 → 369 ms는 LoRA 효과가 아니라 조건 차이일 수 있다.
+- 같은 조건에서 B0L을 다시 잰다. 기존 결과는 `outputs/`에 보존한다.
+
+<a id="r23"></a>
+### R23. 새 파일 Git 미등록 (낮음, Codex, Antigravity)
+
+- Codex 세션은 `.git` 쓰기가 막혀 있었다. 각 에이전트가 자기 경로만 커밋한다.
+
+### 정확도 해석 (실측)
+
+- 엄격 채점: 68.83% → 77.66% (+8.83 pp). 바뀐 답은 틀림→맞음 41건, 맞음→틀림 7건.
+- B0L의 무효 29건 중 23건은 `**라벨**` 마크다운이었다. 마크다운을 벗기고 채점하면 B0L은 280/385 (72.73%)다. 이 기준으로도 F2L이 +4.94 pp 높다.
+- 고친 41건 중 12건은 형식만, 29건은 분류 자체를 고쳤다. 학습은 형식과 분류 둘 다에 효과가 있었다.
+- 채점 규칙 (I6)은 바꾸지 않는다. 엄격 채점이 계약이고, 관대 채점은 해석용 참고치다.
+
+### G1: 통과 (사전 승인 기준)
+
+- R16, 스모크 5 step의 유한 loss, 보호 기준 미발동, s/step 132.35 ≤ 180. `night-run.md`의 기계적 기준을 모두 만족했다.
+
+### G3: 통과
+
+- manifest 스키마 검증 (직접 실행), 신원 3가지 (베이스 샤드 크기, 데이터 해시 3개, 학습 설정), `train/train.py --verify-run` (직접 실행): 모두 통과.
+- loss 감소: 학습 loss 평균 0.710 (step 1~10) → 0.129 (step 51~60), eval loss 0.562 → 0.217.
+- 조건: R20의 복구 코드를 `train/`으로 옮긴다.

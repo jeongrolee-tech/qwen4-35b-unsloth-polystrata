@@ -1,5 +1,10 @@
 # Claude status
 
+## 2026-12-21 03:10 G1 통과 · G3 통과 · G4 진행 중
+- 한 일: 밤 실행 결과 점검. 학습은 성공했고 내보내기 (R20)와 F2L 첫 시도 (R21)가 실패했다. 두 에이전트에게 복구를 맡겼다. F2L을 실행했다. REVIEW에 "밤 실행 점검"과 R18~R23을 적었다.
+- 검증 (실측, 직접 실행): manifest 스키마 통과. 베이스 샤드 크기와 데이터 해시 3개 일치. `train/train.py --verify-run` 통과. llama-server `/lora-adapters`에서 어댑터 id 0, scale 1.0. predictions를 직접 다시 세어 B0L 265/385, F2L 299/385로 metrics와 일치.
+- 다음 / 막힌 점: Antigravity가 B0L을 같은 조건으로 다시 재는 중 (R22) → COMPARE 재생성 → G4와 README 결과 요약. Codex는 R20 복구 코드를 `train/`으로 옮긴다. 두 에이전트의 새 파일 커밋 (R23).
+
 ## 2026-12-21 00:34 밤 실행 시작 · IN PROGRESS
 - 한 일: 사용자가 자러 가며 맡겼다. 앱을 정리해 가용 RAM을 3.2에서 19.3 GiB로 늘렸다. 두 야간 스크립트를 리뷰해 2건을 고치게 했다. Herdr 새 창에서 `.\train\run_night.ps1; .\serve\run_night_eval.ps1`을 00:34:09에 시작했다. run_id `20261221-0034-night-09842198`.
 - 리뷰 수정 1 (Antigravity): PowerShell 5.1에서 `$ErrorActionPreference='Stop'`과 `& $py ... 2>&1`을 같이 쓰면 stderr 첫 줄에서 예외가 난다 (이 PC에서 재현). 경고 한 줄에 F2L이 끊길 수 있었다. `Invoke-NativeCommand`로 바꾸고 exit 0/3 경우를 검증했다.
