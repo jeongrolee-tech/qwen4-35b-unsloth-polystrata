@@ -1,0 +1,21 @@
+{
+  "eval_id": "B0-polystrata-base",
+  "case": "B0",
+  "engine": "polystrata",
+  "model": "base",
+  "n": 385,
+  "accuracy": 0.719481,
+  "valid_rate": 0.987013,
+  "latency_ms_p50": 1675.112,
+  "latency_ms_p95": 2307.534,
+  "eval_sha256": "68aec19c559cd6aaa2ee76f8669b5d85444cf6413728e48325f980e118bd6ed9",
+  "request": {
+    "temperature": 0,
+    "max_tokens": 32,
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    }
+  },
+  "server_args": "--model <QWEN4_GGUF_DIR>/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --max-context 8192 --expert-profile third_party/PolyStrata-data/packs/qwen4-qwen4-35b-a3b-ud-q4_k_xl/expert-profile.txt --kv q8_0 --vram-reserve-mib 640 --threads 15 --cold-q2-lut --tail-skip 4 --defer-rank 4",
+  "created_at": "2026-12-20T18:10:28.367306+09:00"
+}

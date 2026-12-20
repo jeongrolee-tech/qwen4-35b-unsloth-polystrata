@@ -1,0 +1,87 @@
+{
+  // OpenCode V2 configuration for local PolyStrata (Qwen4-35B-A3B UD-Q4_K_XL)
+  // Verified against https://opencode.ai/docs/models/ and https://opencode.ai/config.json
+  // Copy to opencode.jsonc in your working project (or merge into ~/.config/opencode/opencode.jsonc).
+  "$schema": "https://opencode.ai/config.json",
+  "model": "polystrata/qwen4-35b-a3b",
+  "providers": {
+    "polystrata": {
+      "name": "PolyStrata (Local 127.0.0.1:8080)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8080/v1"
+      },
+      "models": {
+        "qwen4-35b-a3b": {
+          // Verified live via GET http://127.0.0.1:8080/v1/models
+          // (max_model_len: 8192, supported_reasoning_efforts: ["none", "low", "medium", "high", "xhigh"])
+          "modelID": "qwen4-35b-a3b-ud-q4_k_xl",
+          "name": "Qwen4-35B-A3B UD-Q4_K_XL (PolyStrata)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 8192,
+            "output": 2048
+          },
+          "variants": [
+            {
+              "id": "no-think",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            },
+            {
+              "id": "low",
+              "body": {
+                "reasoning_effort": "low"
+              }
+            },
+            {
+              "id": "high",
+              "body": {
+                "reasoning_effort": "high"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "llamacpp": {
+      "name": "llama.cpp Fallback (Local 127.0.0.1:8081)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8081/v1"
+      },
+      "models": {
+        "qwen4-35b-a3b-lora": {
+          "modelID": "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+          "name": "Qwen4-35B-A3B + LoRA (llama.cpp)",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 8192,
+            "output": 2048
+          },
+          "variants": [
+            {
+              "id": "no-think",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

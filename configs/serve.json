@@ -1,0 +1,44 @@
+{
+  "polystrata": {
+    "host": "127.0.0.1",
+    "port": 8080,
+    "context": 8192,
+    "kv": "q8_0",
+    "vision": "no",
+    "vram_reserve_mib": 640,
+    "rtx5060_8gb_args": [
+      "--cold-q2-lut",
+      "--tail-skip",
+      "4",
+      "--defer-rank",
+      "4"
+    ],
+    "ram_experts_mib": null,
+    "no_draft": false,
+    "health_timeout_s": 300
+  },
+  "llamacpp": {
+    "host": "127.0.0.1",
+    "port": 8081,
+    "context": 8192,
+    "extra_args": [
+      "--jinja",
+      "-fa",
+      "on",
+      "--cache-type-k",
+      "q8_0",
+      "--cache-type-v",
+      "q8_0"
+    ],
+    "n_cpu_moe": 40,
+    "health_timeout_s": 300
+  },
+  "request": {
+    "temperature": 0,
+    "max_tokens": 32,
+    "stream": false,
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    }
+  }
+}

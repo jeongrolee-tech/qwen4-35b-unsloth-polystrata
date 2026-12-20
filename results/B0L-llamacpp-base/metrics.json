@@ -1,0 +1,21 @@
+{
+  "eval_id": "B0L-llamacpp-base",
+  "case": "B0L",
+  "engine": "llamacpp",
+  "model": "base",
+  "n": 385,
+  "accuracy": 0.688312,
+  "valid_rate": 0.924675,
+  "latency_ms_p50": 357.875,
+  "latency_ms_p95": 870.231,
+  "eval_sha256": "68aec19c559cd6aaa2ee76f8669b5d85444cf6413728e48325f980e118bd6ed9",
+  "request": {
+    "temperature": 0,
+    "max_tokens": 32,
+    "chat_template_kwargs": {
+      "enable_thinking": false
+    }
+  },
+  "server_args": "-m <QWEN4_GGUF_DIR>/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --host 127.0.0.1 --port 8081 -c 8192 --jinja -fa on --cache-type-k q8_0 --cache-type-v q8_0 --n-cpu-moe 40",
+  "created_at": "2026-12-21T03:05:07.329707+09:00"
+}

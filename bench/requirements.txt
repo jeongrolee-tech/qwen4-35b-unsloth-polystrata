@@ -1,0 +1,2 @@
+# Bench runtime dependencies (most of bench/ uses Python 3.12 stdlib)
+jsonschema>=4.23.0
