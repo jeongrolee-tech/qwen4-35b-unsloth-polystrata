@@ -42,7 +42,8 @@
 5. 위 G1 사전 승인 기준으로 판정하고 `max_steps`를 정한다.
 6. 본 학습. 모델을 다시 올리지 않고 이어서 할 수 있으면 그렇게 한다 (필수는 아니다).
 7. 어댑터 GGUF (q8_0)와 manifest (`merged_gguf: null`)를 내보내고 `--verify-run`을 통과시킨다.
-8. 전체 시간 상한은 5시간이다. 넘으면 멈춘다.
+8. 전체 시간 상한은 6시간이다. 넘으면 멈춘다.
+   - 12-21 00:45 개정 (5 → 6시간): 본 학습은 모델을 다시 올리고, 학습 전후로 eval 100행을 평가한다. s/step이 180이면 스모크, 60 step, 평가 두 번, 로드 두 번을 합쳐 약 4.6시간이다. 5시간으로는 여유가 없었다.
 9. 결과
    - `artifacts/runs/<run_id>/night.log`: 전체 출력.
    - `artifacts/runs/<run_id>/night_summary.json`: 단계별 성공 여부, 시간, 가용 RAM (시작, 최소), 최대 VRAM, s/step, max_steps, 첫 loss와 마지막 loss, 실패 이유.

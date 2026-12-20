@@ -1,5 +1,12 @@
 # Claude status
 
+## 2026-12-21 00:34 밤 실행 시작 · IN PROGRESS
+- 한 일: 사용자가 자러 가며 맡겼다. 앱을 정리해 가용 RAM을 3.2에서 19.3 GiB로 늘렸다. 두 야간 스크립트를 리뷰해 2건을 고치게 했다. Herdr 새 창에서 `.\train\run_night.ps1; .\serve\run_night_eval.ps1`을 00:34:09에 시작했다. run_id `20261221-0034-night-09842198`.
+- 리뷰 수정 1 (Antigravity): PowerShell 5.1에서 `$ErrorActionPreference='Stop'`과 `& $py ... 2>&1`을 같이 쓰면 stderr 첫 줄에서 예외가 난다 (이 PC에서 재현). 경고 한 줄에 F2L이 끊길 수 있었다. `Invoke-NativeCommand`로 바꾸고 exit 0/3 경우를 검증했다.
+- 리뷰 수정 2 (Codex): 전체 시간 상한 5 → 6시간. s/step 180이면 모델 로드 두 번과 eval 100행 평가 두 번까지 합쳐 약 4.6시간이다 (내 설계 누락).
+- 검증 (실측): `train` 10, `tests/train` 9, `tests/bench` 16 통과. 시작 시 락 없음, VRAM 0 MiB. 시작 후 Unsloth 배치는 임베딩 0.95 GiB + 디코더 40층 중 37층 (20.11 GiB)을 RAM에, 나머지를 GPU에 두었다. 가용 RAM은 90초 만에 3~4 GiB로 내려간 뒤 멈췄다.
+- 다음 / 막힌 점: 아침에 `night_summary.json`, `outputs/night/eval_summary.json` 확인 → G3, G4. Docker (다른 프로젝트의 postgres)를 멈춰 RAM 약 2.5 GiB를 더 비우는 일은 자동 모드 안전 장치에 막혀 사용자 확인이 필요하다.
+
 ## 2026-12-20 20:15 후속 점검 1 DONE · G2 통과
 - 한 일: R1 수정 확인 → `docs/REVIEW.md` 후속 점검 1. 새 발견 R15 (남은 GPU 락), R16 (Codex 토큰 수 측정 경로), R17 (입력 ZIP). 두 지시문에 P0-4 추가. `.gitignore`에 `notebooks/*.zip`.
 - 검증 (실측): `tests/bench` 16/16. 커밋 대상 파일에 사용자 폴더 경로 0건. 락은 `antigravity A5-B0L 19:15`인데 PID 25048은 없고 VRAM 0 MiB. eval-00000 len(P)는 Unsloth 보정 경로 458 = llama.cpp 서버 로그 458 (Codex 보고 619).
