@@ -156,3 +156,6 @@ results/COMPARE.md      bench/compare.py 가 생성
 ```
 
 비교 규칙: 정확도는 `eval_sha256`과 `engine`이 같은 쌍끼리만 비교한다 (B0↔F1, B0L↔F2L). 엔진이 다른 수치는 같은 표에 두되 차이를 계산하지 않는다.
+
+- `results/` 아래에는 전체 eval (`n == 385`) 결과만 둔다. 폴더 이름은 `eval_id`와 같다. 픽스처나 `--limit` 실행은 `outputs/` 아래에 쓴다 (git 무시). (REVIEW R08)
+- `server_args`에 절대 경로를 쓰지 않는다. 모델 폴더는 `<QWEN4_GGUF_DIR>`로, 저장소 안 경로는 저장소 기준 상대 경로로 적는다. 결과 파일은 공개 저장소에 올라가므로 사용자 이름이 든 경로를 남기지 않는다. (REVIEW R07)

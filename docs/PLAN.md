@@ -86,7 +86,9 @@ G1 판정: s/step ≤ 45이고 OOM이 없으면 로컬. 아니면 Kaggle T4 x2 (
 
 ## 7. 미해결 질문
 
-1. 모델을 어디에 받고 있는지 (HF 캐시와 사용자 폴더에서 찾지 못함). 어떤 quant인지. → `configs/local.env`에 채운다.
+1. ~~모델을 어디에 받고 있는지, 어떤 quant인지.~~ 해소: UD-Q4_K_XL, 경로는 `configs/local.env` (Codex 보고, 12-20).
 2. 로컬 경로 GGUF를 Unsloth가 읽는지 (X2에서 확인).
 3. 병합 GGUF가 PolyStrata에서 열리는지 (A4에서 확인).
-4. PolyStrata에서 thinking을 끄는 요청 필드 (A1에서 확인).
+4. ~~PolyStrata에서 thinking을 끄는 요청 필드.~~ 해소: `chat_template_kwargs: {"enable_thinking": false}` (Antigravity A1 실측, 12-20).
+
+결정과 이슈의 경과는 `docs/claude-code-journal.md`에 있다.

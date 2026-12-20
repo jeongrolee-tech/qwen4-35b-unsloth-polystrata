@@ -110,8 +110,8 @@ X1은 A3보다 먼저 끝나야 한다 (실제 eval.jsonl). A0, A2, X0, X1은 GP
 - [ ] 결과: `metrics.json`, `speed.json`.
 - [ ] 검증: `n == 385`, `eval_sha256`이 B0와 같음.
 
-### A5. llama.cpp 대체 경로 (F1을 못 할 때만, GPU)
-- [ ] 의존: G3, A4 실패 또는 `merged_gguf == null`
+### A5. llama.cpp 대체 경로 (GPU)
+- [ ] 의존: B0L은 A0와 GPU가 빈 시간 (학습과 무관하므로 먼저 돌린다). F2L은 G3, 그리고 A4 실패 또는 `merged_gguf == null`. 병합본이 나올 가능성이 낮아 이 경로가 사실상 주 경로다 (REVIEW R03).
 - [ ] 파일: `serve/start_llamacpp.ps1`
 - [ ] 변경: Qwen4 지원 (PR #33626 이후) llama.cpp Windows CUDA 12.8+ 또는 13 빌드를 `third_party/llama.cpp`에 받는다 (RTX 50은 sm_120). `llama-server`를 `127.0.0.1:8081`에서, 베이스로 `B0L-llamacpp-base`, `--lora <adapter_gguf>`로 `F2L-llamacpp-<run_id>` 평가.
 - [ ] 결과: 두 결과 폴더.
@@ -135,9 +135,11 @@ X1은 A3보다 먼저 끝나야 한다 (실제 eval.jsonl). A0, A2, X0, X1은 GP
 ### G1. 스모크 리뷰 (X0~X2 후)
 - [ ] diff와 `docs/status/codex.md` 확인. 렌더링된 학습 샘플의 thinking 비활성과 마스킹 경계 확인.
 - [ ] 판정: 로컬 (s/step ≤ 45, OOM 없음) 또는 Kaggle. `max_steps = clamp(floor(5400 / s_per_step), 60, 300)`. status에 기록.
+- 12-20: 사용자가 PC를 쓰는 중이라 앱을 닫을 수 없다. 그래서 로컬 측정 없이 Kaggle(X2K)로 정했다. `max_steps`는 Kaggle 스모크의 s/step으로 정한다 (일지 J13).
 
 ### G2. 베이스라인 리뷰 (A0~A3 후)
-- [ ] 요청 형식이 I5와 같은지, 채점 테스트, B0 수치의 타당성 (valid_rate가 낮으면 thinking 누출부터 의심).
+- [x] 요청 형식이 I5와 같은지, 채점 테스트, B0 수치의 타당성 (valid_rate가 낮으면 thinking 누출부터 의심).
+- [x] 판정 (12-20): 조건부 통과. B0 정확도 71.95% (277/385)를 베이스라인으로 쓴다. 조건: REVIEW R07, R08을 고친 뒤 커밋. 속도는 RAM을 비운 뒤 다시 잰다 (R09). 상세는 `docs/REVIEW.md`.
 
 ### G3. 학습 산출물 리뷰 (X3~X4 후)
 - [ ] manifest 스키마 검증 직접 실행. 신원 확인 3가지. loss 감소 확인.

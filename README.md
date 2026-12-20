@@ -2,7 +2,7 @@
 
 Qwen4-35B-A3B 4bit GGUF (`UD-Q4_K_XL`)에 Unsloth로 LoRA를 학습하고, PolyStrata로 로컬 API 서버를 띄워, 같은 평가셋에서 학습 전후 성능을 비교하는 하루짜리 실험이다.
 
-> 상태: 설계 완료. 학습·추론 코드는 아직 없다. 진행 상황은 `docs/status/`에 있다.
+> 상태: 서빙과 베이스라인(B0) 평가 완료, 학습은 스모크 전. 리뷰는 `docs/REVIEW.md`, 진행 상황은 `docs/status/`에 있다.
 
 ## 흐름
 
@@ -50,6 +50,8 @@ Windows 11, RTX 5060 Laptop 8GB, RAM 32GB. 학습과 서버를 동시에 돌릴 
     ├── PLAN.md          호환성 검토, 설계 결정, 일정, 리스크
     ├── TASKS.md         에이전트별 작업, 담당 파일, 검증
     ├── INTERFACE.md     학습↔추론 인터페이스
+    ├── REVIEW.md        코드 리뷰 (발견 사항, 게이트 판정, 실행 순서)
+    ├── claude-code-journal.md  결정·이슈·변경 이유 일지 (회고, 면접 준비용)
     ├── handoff/         Codex, Antigravity 작업 지시문
     └── status/          에이전트별 진행 로그
 ```

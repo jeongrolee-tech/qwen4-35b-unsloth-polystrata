@@ -1,0 +1,418 @@
+# 코드 리뷰 R1: Codex 학습 파이프라인 + Antigravity 서빙·평가
+
+- 일시: 2026-12-20, B0 평가 완료(18:12) 이후
+- 기준: `master` `8fd838d` + 작업 트리. 에이전트 파일은 아직 하나도 커밋되지 않았다 (untracked).
+- 리뷰어: Claude
+- 방법: 두 에이전트 코드를 모두 읽었다. 테스트 두 벌을 다시 돌렸다. 결과 파일을 다시 집계했다. 설치된 패키지 소스를 확인했다. 디스크에서 모델 사본을 찾았다.
+- 출처 표기
+  - (실측): 이 리뷰에서 직접 실행하거나 확인했다.
+  - (보고): 에이전트의 status 기록이다.
+  - (문서): 공식 문서다.
+  - (추정): 근거가 있는 추론이다.
+- 수정 지시문: [Codex](handoff/codex-fixes-r1.md), [Antigravity](handoff/antigravity-fixes-r1.md)
+
+> **12-20 후속 결정 (일지 J13)**
+> - 사용자는 다른 작업 때문에 앱을 닫을 수 없다. 그래서 학습은 Kaggle로 간다.
+> - 7절 표의 0, 2, 4a 단계는 건너뛰고 4b로 간다. B0L(5단계)은 바로 돌릴 수 있다.
+> - 지시문은 개정판을 따른다.
+
+## 한눈에 보기
+
+- **학습은 아직 0 step이다.**
+  - Codex는 X0(환경)과 X1(데이터)을 끝냈다.
+  - X2 로컬 진단은 가중치를 읽는 중에 가용 RAM이 269 MiB까지 떨어졌고, 보호 기준에 걸려 멈췄다 (보고).
+  - 완성까지 가장 긴 경로가 학습이다.
+- **서빙은 B0 베이스라인까지 끝났다.**
+  - 385행 정확도는 71.95% (277/385), valid 98.70%다 (실측, 다시 집계).
+  - G2는 조건부 통과다.
+- **완성을 막는 문제는 3개다.**
+  - 학습이 실행되지 않았다 (R01).
+  - Kaggle 경로에서 bf16을 잘못 판정한다 (R02).
+  - 학습본을 서빙할 현실적인 경로는 llama.cpp뿐인데, 아직 설치도 검증도 하지 않았다 (R03).
+- **곧바로 고칠 문제**
+  - GPU 락의 소유자를 확인하지 않는다 (R04).
+  - Windows 우회 코드가 Git 밖에 있어 재현되지 않는다 (R05).
+  - 결과 파일에 사용자 이름이 든 절대 경로가 있다 (R07).
+- **모델 중복 다운로드는 없다** (실측).
+
+## 게이트 상태
+
+| 게이트 | 상태 | 근거 |
+|---|---|---|
+| G1 스모크 | 미도달 | 0 step. 1 step 진단이 RAM 보호 기준에서 중단 |
+| G2 베이스라인 | **조건부 통과** | [G2 판정](#g2-판정-조건부-통과) |
+| G3 학습 산출물 | 미도달 | manifest 없음 |
+| G4 최종 | 미도달 | |
+
+## 발견 사항
+
+| ID | 심각도 | 영역 | 내용 | 담당 |
+|---|---|---|---|---|
+| [R01](#r01) | 차단 | 학습 | 학습 0 step. 로컬에서 되는지 아직 판정하지 못했다 | 사용자, Codex |
+| [R02](#r02) | 차단 | 학습 (Kaggle) | `train/train.py:90`이 T4를 bf16 지원으로 잘못 판정한다 | Codex |
+| [R03](#r03) | 차단 | 학습↔서빙 | 병합본이 나올 가능성이 낮다. 대체 경로인 llama.cpp는 설치되지 않았다 | Antigravity, Codex |
+| [R04](#r04) | 높음 | 협업 | `serve/common.ps1:88`은 락 파일이 있기만 하면 통과한다. 남의 락으로도 서버가 뜬다 | Antigravity |
+| [R05](#r05) | 높음 | 재현성 | Triton 한글 경로 우회가 Git 밖 `.venv-train/probe_local.py`와 셸 환경에만 있다 | Codex |
+| [R06](#r06) | 높음 | 학습 (Kaggle) | 노트북을 한 번도 돌리지 않았다. 36GB 업로드를 전제하고, 자리표시자가 비어 있고, `pip install -U`를 쓴다 | Codex |
+| [R07](#r07) | 높음 | 공개 | 사용자 이름이 든 절대 경로가 커밋 대상 파일 4개에 있다 | Antigravity |
+| [R08](#r08) | 중간 | 평가 | 픽스처 실행이 `eval_id=B0-polystrata-base`로 기록돼 COMPARE.md에 B0가 두 줄이다 | Antigravity |
+| [R09](#r09) | 중간 | 측정 | B0 속도는 가용 RAM 0.49 GiB에서 쟀다. `--cold-q2-lut`는 손실 압축이다 | Antigravity |
+| [R10](#r10) | 중간 | 학습↔서빙 | 학습 프롬프트와 서버 프롬프트가 토큰 단위로 같은지 확인하지 않았다 | Antigravity, Codex |
+| [R11](#r11) | 중간 | 학습 | 내보내기 경로를 검증하지 않았다 (어댑터 GGUF 저장, `ud-q4_k_xl` 병합 이름) | Codex |
+| [R12](#r12) | 낮음 | 평가 | `.venv-bench`에 jsonschema가 없어서, 손으로 쓴 스키마 사본 (약 115줄)이 실제로 쓰인다 | Antigravity |
+| [R13](#r13) | 낮음 | 협업 | `local.env` 파서가 3벌이고 BOM 처리가 서로 다르다 | Antigravity |
+| [R14](#r14) | 낮음 | 문서 | 평가·비교 실행 명령이 `serve/README.md`에 없다 | Antigravity |
+
+---
+
+## 1. 에이전트 간 구현 충돌
+
+**파일 소유권 위반은 없다** (실측, `git status`).
+- Claude 소유 파일의 변경은 Claude 것뿐이다. `contracts/`와 `docs/INTERFACE.md`는 그대로다.
+- 에이전트 파일은 모두 자기 경로에 있다.
+- Codex가 `configs/local.env`를 만든 것은 사용자의 요청이었다 (보고).
+
+<a id="r04"></a>
+**R04. GPU 락 소유자를 확인하지 않는다 (높음)**
+- **Codex 쪽은 정확하다.**
+  - `train.py`는 `open("x")`로 락을 원자적으로 만든다.
+  - 자식 프로세스는 락의 토큰을 대조한다.
+  - 끝날 때 자기 토큰일 때만 락을 지운다 (`train/train.py:205-227`).
+- **Antigravity 쪽은 존재만 확인한다.**
+  - `Assert-GpuLockPresent`는 락 파일이 있는지만 본다 (`serve/common.ps1:88-98`).
+  - 그래서 Codex가 학습 중이어도 `start_polystrata.ps1`이 통과하고 서버를 띄운다.
+  - 32GB RAM에서 학습과 서버가 동시에 돌면 둘 다 죽는다 (PLAN 2절).
+  - `-SkipGpuLockCheck` 스위치 (`serve/start_polystrata.ps1:218`)는 검사를 아예 건너뛴다. 이것도 같은 구멍이다.
+- **고칠 것**
+  - 락 내용이 `antigravity`로 시작하지 않으면 서버를 띄우지 않는다.
+  - 스위치는 지운다. 점검은 `-DryRun`이 이미 한다.
+
+<a id="r13"></a>
+**R13. `local.env` 파서가 3벌이다 (낮음)**
+- 세 곳에서 따로 읽는다.
+  - `train/inputs.py:12`는 `utf-8-sig`로 읽는다.
+  - `bench/manifest.py:32`는 `utf-8`로 읽는다.
+  - `serve/common.ps1`에도 파서가 하나 있다.
+- 메모장으로 저장하면 BOM이 붙을 수 있다. 그러면 첫 줄 키를 bench만 읽지 못한다.
+- 지금은 첫 줄이 주석이라 문제가 없다 (실측: 첫 바이트가 `#`). `utf-8-sig` 한 단어만 바꾸면 된다.
+
+**그 밖에 충돌이 아닌 것**
+- `.locks/`에 서버 로그, 인자, PID, 런타임 설정이 있다. git이 무시하는 경로라서 공개 문제는 없다.
+- manifest를 검증하는 코드가 양쪽에 있다 (`train.py verify_run`, `bench/manifest.py`). 같은 스키마 파일을 읽는 한 충돌하지 않는다. 손으로 쓴 사본은 R12에서 다룬다.
+
+## 2. 학습 결과와 추론 코드의 호환성
+
+| 계약 | 학습 쪽 (Codex) | 추론 쪽 (Antigravity) | 판정 |
+|---|---|---|---|
+| 데이터 (I2) | `prepare_data.py`. 공식 CSV 체크섬을 확인하고, 두 번 생성해 해시가 같다 (보고) | `eval.py`가 `eval_sha256`을 기록 | **일치** (실측: 세 해시 = Codex status = B0 metrics) |
+| 프롬프트 (I3, I5) | `inputs.encode`. P = `add_generation_prompt=True, enable_thinking=False`. 학습 문자열이 P + label로 시작하는지 검사하고, loss는 label과 EOS에만 준다 (`train/inputs.py:59-78`) | `messages`를 그대로 보내고 `chat_template_kwargs`로 thinking을 끈다 | 문자열 수준은 일치 (Codex가 템플릿 렌더로 확인, 보고). **토큰 수준은 미확인** → [R10](#r10) |
+| manifest (I4) | `export.publish`. jsonschema로 검증하고, tmp → rename으로 쓰고, 덮어쓰기를 거부한다 | `manifest.py`가 소비자 확인 3가지를 한다 | **일치** |
+| 산출물 경로 | 상대 경로. run 폴더 밖이면 거부 (`train.py:33-40`) | resolve한 뒤 파일이 있는지 확인 | **일치** |
+| 학습본 서빙 | 로컬 + `--direct-merge`일 때만 병합. Kaggle이면 parser가 병합을 막는다 (`train.py:192`) → `merged_gguf: null` | `-RunDir`은 `--require-merged`. null이면 A5로 | 연결은 맞다. 하지만 → [R03](#r03) |
+
+<a id="r03"></a>
+**R03. 학습본을 서빙할 경로 (차단)**
+- **Kaggle로 가면 `merged_gguf`는 항상 null이다.**
+  - `train.py:192`가 병합을 막고, 노트북 셀 4도 `merged_gguf is None`을 assert한다.
+  - TASKS X4의 "X2K 결과에 대해 병합만" 모드는 구현되지 않았다.
+- **로컬에서 학습이 되더라도 병합은 확실하지 않다.**
+  - `quantization_method="ud-q4_k_xl"`을 Unsloth가 "같은 quant 병합"으로 알아보는지 확인하지 않았다. 문서 예시는 `q4_k_m`과 `q8_0`뿐이다 (문서).
+  - 문서는 "낮은 비트로 재양자화하면 작은 LoRA가 지워질 수 있다"고 경고한다 (문서).
+- **결론: 필수 기준을 채울 현실적 경로는 llama.cpp의 B0L↔F2L이다** (PLAN 1절 필수 기준의 두 번째 선택지).
+- **그런데 llama.cpp가 아직 없다.**
+  - `third_party/llama.cpp`가 없다 (실측).
+  - 두 가지가 미검증이다. llama.cpp가 Qwen4(`qwen4exp`)를 지원하는지, 그리고 Gated DeltaNet 모듈 (`in_proj_qkv`, `in_proj_z`, `out_proj`)에 LoRA가 적용되는지.
+- **조치**
+  - B0L은 학습과 무관하므로 지금 준비하고, GPU가 비는 시간에 먼저 돌린다.
+  - F2L 직전에 서버 로그에서 어댑터 텐서가 몇 개 적용됐는지 확인한다.
+
+<a id="r10"></a>
+**R10. 학습과 서빙의 프롬프트가 토큰 단위로 같은지 (중간)**
+- 두 쪽은 같은 GGUF 내장 템플릿을 각자 렌더링한다.
+- 서버가 기본 system 프롬프트를 덧붙이거나 think 태그를 다르게 처리하면, 학습한 P와 서빙한 P가 달라진다. 그러면 F2L이나 F1의 개선 폭이 줄어든다.
+- 확인 방법 (비용이 작다)
+  - 같은 5행 (`eval-00000`~`00004`)에 대해 서버의 `usage.prompt_tokens`와 Codex의 `len(P)`를 대조한다.
+  - 같은 토크나이저라면 두 수가 같아야 한다.
+
+## 3. 공식 문서와 구현의 일치
+
+| 항목 | 문서 | 구현 | 판정 |
+|---|---|---|---|
+| GGUF 로드 | `model_name="unsloth/Qwen4-35B-A3B-GGUF"` (Hub), `gguf_file`=repo 내부 경로, `gguf_packed=True`, `offload_layers="auto"` (문서) | `model_name`=로컬 폴더, `gguf_file`=샤드 이름, `local_files_only=True` (`train.py:95-97`) | 인자는 일치. 로컬 경로 동작은 문서에 없다. 문서는 "첫 샤드를 넘기면 나머지는 이어서 받는다"고 한다. 오프라인에서 둘째 샤드를 찾는지 X2에서 확인해야 한다 |
+| LoRA 대상 | q, k, v, o, `in_proj_qkv`, `in_proj_z`, `out_proj`. 전문가 고정 | `configs/train.yaml` 동일. 집합 검사 (`train.py:52`), 학습 파라미터 이름 검사 (`train.py:105-109`) | **일치** |
+| 하이퍼파라미터 | r16, alpha16, dropout0, batch1, accum4, lr 2e-4, warmup5, adamw_8bit, wd 0.001, seed 3407 | `configs/train.yaml` 동일 | **일치** |
+| 버전 | transformers ≥ 5.18, gguf ≥ 0.17.0. FP16 scale은 unsloth 2026.12.9+ | 설치: unsloth 2026.12.13, transformers 5.18.0, gguf 0.19.0 (보고) | **일치** |
+| bf16 / fp16 | Unsloth 내부 판정은 compute capability ≥ 8 (`unsloth/models/_utils.py:5359`, 실측) | `torch.cuda.is_bf16_supported()` (`train.py:90`). 기본값이 에뮬레이션을 포함한다 (실측: 설치된 torch 소스) | **불일치** → [R02](#r02) |
+| T4 FP16 | `UNSLOTH_FP16_INIT_SCALE=8192` | `where != local`일 때 설정 (`train.py:247-248`), 노트북 셀 1 | 일치. 단 R02 때문에 fp16 경로를 타지 않을 수 있다 |
+| LoRA 내보내기 | `save_pretrained_gguf(save_method="lora", quantization_method="q8_0")` | `export.py:39-40` 동일 | 일치. 실행은 미검증 → [R11](#r11) |
+| 같은 quant 병합 | quant가 원본과 같으면 16-bit 사본 없이 병합. 저비트 재양자화 경고 (문서) | `quant.lower()` = `"ud-q4_k_xl"`. 기본은 꺼짐 | 이름 인식은 미검증. 꺼져 있어 안전하다 |
+| PolyStrata 설치 | `--custom-gguf`로 기존 파일 지정 | `setup.py --setup --custom-gguf --no-start`. 릴리즈 태그 고정 (`main`의 릴리즈 아카이브가 404, 보고) | **일치** |
+| RTX 5060 플래그 | `--cold-q2-lut --tail-skip 4 --defer-rank 4`, 8K | `configs/serve.json` 동일. kv q8_0, reserve 640 MiB | **일치** |
+| 속도 측정 | `benchmark --json`을 두 번 돌려 두 번째를 저장 | `bench/speed.py` 동일 | 일치. 수치는 → [R09](#r09) |
+| thinking 끄기 | (PLAN 미해결 질문 4, 해소) | `chat_template_kwargs`. 단건에서 `reasoning_content: null` (보고). B0 출력 385건에 `<think>` 0건 (실측) | **일치** |
+| llama.cpp | PR #33626 이후 빌드, `--lora` (문서) | `start_llamacpp.ps1`이 `--lora`로 `127.0.0.1:8081`에 띄운다 | 스크립트만 있다. 바이너리가 없다 → [R03](#r03) |
+
+<a id="r02"></a>
+**R02. T4에서 bf16을 잘못 판정한다 (차단, Kaggle 경로)**
+- **원인**
+  - 설치된 torch의 `is_bf16_supported(including_emulation=True)`는 compute capability가 8 미만이면 bf16 텐서를 만들어 보고 성공하면 True를 낸다 (실측: 소스).
+  - T4는 7.5다. 텐서는 만들어질 수 있다 (추정).
+  - 그래서 Kaggle에서 `bf16=True, fp16=False`로 학습을 시작할 수 있다.
+  - Unsloth 자신은 capability ≥ 8로 판정해 T4를 False로 본다 (실측: 소스).
+- **결과**: 둘 중 하나가 된다. Trainer가 bf16 미지원으로 실패하거나, 에뮬레이션으로 아주 느리게 돈다. 어느 쪽이든 문서가 권하는 fp16 + scale 8192 경로를 타지 않는다.
+- **고칠 것**: `from unsloth import is_bfloat16_supported`를 쓴다. 한 줄이다.
+
+<a id="r11"></a>
+**R11. 내보내기 경로를 검증하지 않았다 (중간)**
+- `save_pretrained_gguf(save_method="lora")`는 90분 학습이 끝난 뒤에야 처음 실행된다.
+- 이 호출이 llama.cpp 변환 도구를 받거나 빌드하려 하는지 모른다 (추정: 기존 Unsloth GGUF 저장은 llama.cpp 도구를 썼다). Windows에서 빌드가 필요하면 X4에서 막힌다.
+- 어댑터 safetensors는 내보내기 전에 저장된다 (`train.py:157`). 하지만 GGUF 변환만 다시 하는 경로는 없다.
+- **고칠 것**: 스모크 run에서 어댑터 GGUF 저장까지 미리 시험한다. 어댑터만 저장하므로 비용이 작다.
+
+## 4. 8GB VRAM 환경에서 실행 가능성
+
+**서빙은 된다** (보고 + 실측).
+- B0 385행을 끝냈다.
+- 최대 VRAM은 7.02 GiB / 8 GiB이고, 여기에 예약 640 MiB가 포함된다. 최대 RAM은 28 GiB다.
+- 남는 여유는 VRAM 약 1 GiB, RAM은 거의 없다.
+
+<a id="r01"></a>
+**R01. 학습은 아직 판정하지 못했다 (차단)**
+- **1 step 진단은 GPU 단계에 가지 못했다.**
+  - 관측된 VRAM 최대가 204 MiB였다.
+  - 가중치를 읽기 시작하고 27초 만에 가용 RAM이 1,831 → 269 MiB로 떨어졌다 (보고).
+- **"로컬 불가"의 증거는 아니다.** 시작할 때부터 가용 RAM이 1.8 GiB뿐이었다. 무거운 앱이 열려 있었다.
+- **디스크 의존이 크다.**
+  - 두 샤드 합계는 33.75 GiB로, 물리 RAM 31.4 GiB보다 크다.
+  - 그래서 auto offload는 일부를 SSD에서 읽어야 하고, 속도는 SSD와 페이지 캐시에 좌우된다 (추정).
+- Codex의 보호 기준 (가용 RAM 512 MiB, 커밋 여유 4 GiB)은 유지한다. 이 기준 덕분에 시스템이 멈추지 않았다.
+- **판정 절차**
+  1. 사용자가 앱을 닫는다.
+  2. 가용 RAM을 기록한다.
+  3. 1 step을 돌리고, 통과하면 5 step 스모크를 돌린다.
+  4. s/step ≤ 45이고 보호 기준에 걸리지 않으면 로컬에서 학습한다. 아니면 Kaggle로 간다 (TASKS G1).
+- Kaggle (T4 16 GB × 2)에서는 VRAM이 문제가 아니다. 대신 R02와 R06이 남아 있다.
+
+## 5. 불필요한 모델 중복 다운로드
+
+**없다** (실측).
+- 모델 폴더에는 샤드가 두 개뿐이다.
+  - 크기: 24,719,106,144 bytes와 11,520,258,240 bytes.
+  - 수정 시각은 12-20 00:14와 00:23이다. 에이전트의 첫 기록 (01:14)보다 앞선다.
+- 사용자 폴더를 9단계 깊이까지 `*Qwen4*35B*.gguf`로 찾았다. 위 두 파일뿐이다.
+- HF 캐시에는 Qwen4가 없다. Qwen3 계열만 있고, 날짜가 모두 12-09 이전이다.
+- 저장소 안의 `.gguf`는 `third_party/PolyStrata`의 상류 테스트 픽스처 2개뿐이다. 상류 git이 추적하는 파일이다.
+
+**방지 장치가 작동 중이다.**
+- `train.py`는 시작할 때 `HF_HUB_OFFLINE=1`을 건다 (`train.py:16`).
+- `setup_polystrata.ps1`은 `--custom-gguf`만 쓰고, 실행 전후에 `third_party/`에 새 GGUF가 없는지 검사한다.
+
+**다운로드는 아니지만 알아둘 것**
+- PolyStrata가 모델 폴더에 두 파일을 만들었다.
+  - `*.tmaclut` 캐시: 10,318,053,384 bytes (9.61 GiB).
+  - `.gguf.done` 표식.
+- 저장소 밖이라 커밋될 위험은 없다.
+- 병합본을 PolyStrata에 올리면 같은 크기의 캐시가 하나 더 생긴다 (추정).
+
+**Kaggle**
+- TASKS X2K는 Kaggle 안에서 모델을 받는 것을 허용했다. 로컬 중복 다운로드가 아니기 때문이다.
+- 그런데 노트북은 반대로 로컬 샤드 36GB를 업로드한다고 전제한다 → [R06](#r06).
+
+<a id="r06"></a>
+**R06. Kaggle 노트북 (높음)**
+- 한 번도 실행하지 않았다.
+- `expected_size = None`이고 데이터 해시 3개가 빈 문자열이다. 이대로면 첫 셀에서 멈춘다. 값은 이미 확정됐다 (Codex status 14:16).
+- 셀 2의 `pip install -U -r train/requirements.txt`는 Kaggle에 설치된 CUDA용 torch를 바꿀 수 있다 (추정). 공식 Unsloth Kaggle 노트북의 설치 셀을 따르는 편이 안전하다.
+- 모델은 Kaggle 안에서 Hub로 받고 shard1 크기를 대조한다. 그러면 36GB 업로드가 필요 없다.
+- 받기 전에 디스크 여유를 확인한다. `/kaggle/working`은 저장 상한이 있다 (추정).
+
+## 6. Public GitHub에 올라가면 안 되는 파일
+
+**이미 막혀 있다** (실측, `git status --ignored`).
+- `configs/local.env`
+- `.venv-train/`, `.venv-bench/`. banking77 원본 CSV도 `.venv-train/banking77/`에 있어 함께 막힌다.
+- `artifacts/`
+- `third_party/` (1.2 GB)
+- `.locks/`. 서버 로그와 절대 경로가 들어 있다.
+- `__pycache__/`
+
+비밀값 (HF 토큰, API 키) 패턴은 0건이다 (실측, grep).
+
+<a id="r07"></a>
+**R07. 고쳐야 커밋할 수 있다 (높음)**
+
+사용자 이름이 든 절대 경로 (`C:\Users\<사용자>\...`)가 다음 파일에 있다 (실측).
+
+| 파일 | 위치 |
+|---|---|
+| `results/B0-polystrata-base/metrics.json` | `server_args` |
+| `results/smoke-polystrata-base/metrics.json` | `server_args` |
+| `results/COMPARE.md` | 4절 Run Metadata |
+| `docs/status/antigravity.md` | 모델 경로, 서버 인자 |
+
+- 원인은 `bench/eval.py:108-114`다. 서버 인자를 그대로 기록한다.
+- 규칙을 INTERFACE I6에 추가했다: 모델 폴더는 `<QWEN4_GGUF_DIR>`, 저장소 안 경로는 상대 경로로 적는다.
+
+**커밋해도 되는 것, 주의할 것**
+- `data/processed/*.jsonl` (2.5 MB + 0.8 MB)
+  - banking77은 CC BY 4.0이라 재배포할 수 있다.
+  - README에 출처를 적어 두었다 (`README.md:77`).
+- `results/smoke-polystrata-base/`
+  - 결과가 아니라 픽스처 실행이다. results 밖으로 옮긴다 → [R08](#r08).
+
+## 7. 실제 실행 순서
+
+GPU가 하나뿐이라 학습 쪽을 먼저 돌린다. 완성까지 가장 긴 경로이기 때문이다. Antigravity는 그동안 CPU 작업을 하고, GPU가 비면 B0L을 돌린다.
+
+| 단계 | 누가 | GPU | 할 일 | 끝난 기준 |
+|---|---|---|---|---|
+| 0 | 사용자 | | 무거운 앱을 닫는다 (VS Code, Chrome, ChatGPT, Docker Desktop) | 가용 RAM 기록 |
+| 1 | Codex | | R02, R05 수정 | `tests/train` 통과 |
+| 1' | Antigravity | | R04, R07, R08 수정. llama.cpp 바이너리 설치 | `tests/bench` 통과, `llama-server --version` |
+| 2 | Codex | 예 | 1 step → 5 step 스모크 (어댑터 GGUF 저장 시험 포함) | `READY FOR REVIEW: G1` |
+| 3 | Claude | | G1: 로컬인지 Kaggle인지, `max_steps` | status에 판정 |
+| 4a | Codex | 예 | 로컬: 본 학습 + (선택) 병합 → manifest | `--verify-run` 통과 |
+| 4b | 사용자, Codex | Kaggle | Kaggle: 노트북 → run 폴더를 `artifacts/runs/`로 복사 | `--verify-run` 통과 |
+| 5 | Antigravity | 예 | GPU가 빌 때 (4b 동안이면 바로): B0L 385행, R10 토큰 대조 | `results/B0L-llamacpp-base`, n=385 |
+| 6 | Claude | | G3: 스키마, 신원 3가지, loss 감소 | |
+| 7 | Antigravity | 예 | 병합본이 있으면 A4 F1 (B0 속도를 같은 조건으로 다시 잼). 없으면 F2L | n=385, eval_sha256 동일 |
+| 8 | Antigravity | | A6 `bench.compare` | COMPARE.md |
+| 9 | Claude | | G4. README에 실행 명령과 결과 요약 | |
+
+```powershell
+# 0. 가용 RAM (GiB). GPU 작업 직전에 잰다.
+[math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1)
+
+# 2. Codex. R05를 고친 뒤 새 PowerShell에서 수동 환경 변수 없이 실행한다.
+$py = '.venv-train/Scripts/python.exe'
+& $py -B train/train.py --one-step
+& $py -B train/train.py --smoke
+
+# 4a. G1 판정 뒤
+& $py -B train/train.py --full-steps <G1 값> --direct-merge
+& $py -B train/train.py --verify-run <run_id>
+
+# 5. Antigravity: B0L
+New-Item -ItemType File .locks/gpu.lock -Value "antigravity A5 $(Get-Date -Format o)" -ErrorAction Stop
+.\serve\start_llamacpp.ps1
+.venv-bench\Scripts\python.exe -m bench.eval --base-url http://127.0.0.1:8081/v1 `
+  --eval data/processed/eval.jsonl --labels data/processed/labels.json `
+  --out results/B0L-llamacpp-base --case B0L --engine llamacpp --model base
+.\serve\stop_server.ps1
+Remove-Item .locks/gpu.lock
+
+# 7. F2L (병합본이 없을 때)
+.\serve\start_llamacpp.ps1 -RunDir artifacts/runs/<run_id>
+#   eval은 --out results/F2L-llamacpp-<run_id> --case F2L --model <run_id>
+
+# 8.
+.venv-bench\Scripts\python.exe -m bench.compare
+```
+
+`bench.eval`과 `bench.compare`의 인자는 `--help`로 확인했다 (실측). 나머지 명령은 각 스크립트의 인자 정의를 따랐고, 아직 실행하지 않았다.
+
+## 8. 미구현 및 미검증 사항
+
+**미구현** (코드가 없다)
+- llama.cpp 설치. 스크립트만 있다 (R03).
+- Kaggle 결과에 병합만 하는 모드 (TASKS X4). 선택 사항으로 낮춘다. 필수 기준은 B0L↔F2L로 채운다.
+- F1, B0L, F2L 결과, 그리고 COMPARE.md의 전후 표.
+- README의 실행 명령과 결과 요약 (G4).
+
+**미검증** (코드는 있지만 돌린 적이 없다)
+- Unsloth가 로컬 폴더 경로에서 오프라인으로 분할 GGUF를 여는지.
+- 8 GB / 32 GB에서 로드한 뒤 1 step이 도는지. s/step, VRAM과 RAM 최대치.
+- Unsloth 로더의 토크나이저로 `encode` 경계 검사를 통과하는지. Codex는 transformers 5.27의 변환기로 1,585행을 확인했다 (보고). Unsloth 경로에서는 아직이다.
+- 어댑터 GGUF 저장과 같은 quant 병합 (R11).
+- Kaggle 노트북 전체 (R06).
+- PolyStrata가 병합 GGUF를 여는지 (MTP 헤드, PLE 샤드).
+- llama.cpp가 Qwen4를 지원하는지, 그리고 Gated DeltaNet LoRA가 적용되는지 (R03).
+- 학습과 서빙의 프롬프트 토큰이 일치하는지 (R10).
+- RAM 상태와 무관하게 PolyStrata 예측이 같은지 (R09).
+- RAM을 비운 상태의 PolyStrata 속도 (R09).
+
+<a id="r09"></a>
+**R09. 측정 조건 (중간)**
+- **속도는 하한으로만 쓴다.**
+  - B0의 decode 37.4 / 29.0 tok/s는 가용 RAM이 0.49 GiB일 때 잰 값이다 (보고).
+  - 같은 기종의 공식 실측은 60.3~68.2 tok/s다 (문서).
+  - 비교에 쓰기 전에 앱을 닫고 다시 잰다.
+- **정확도는 "PolyStrata 설정에서의 정확도"다.**
+  - `--cold-q2-lut`는 cold 전문가를 53% 압축하는 손실 압축이다 (보고, serve/README).
+  - 그래서 B0의 71.95%는 원본 UD-Q4_K_XL의 정확도가 아니다.
+  - 같은 플래그끼리 비교하면 문제가 없다. 엔진이 다른 B0와 B0L의 수치는 차이를 계산하지 않는다 (I6).
+- **RAM 상태가 예측을 바꾸는지 확인한다.**
+  - 어떤 전문가가 hot이고 어떤 전문가가 cold인지가 RAM 상태에 따라 달라지면, 같은 입력에도 예측이 달라질 수 있다 (추정).
+  - 다시 잴 때 B0 앞 20행을 다시 평가해 예측이 같은지 확인한다.
+
+<a id="r08"></a>
+**R08. 픽스처 실행의 eval_id (중간)**
+- `eval.py`는 `eval_id`를 `case-engine-model`로 만든다 (`bench/eval.py:210`). 이것은 I6대로다.
+- 그런데 픽스처 3행 실행이 `results/smoke-polystrata-base/`에 `eval_id=B0-polystrata-base`로 기록됐다.
+- 그래서 COMPARE.md 1절에 B0가 두 줄 (n=385, n=3) 나온다 (실측).
+- **고칠 것**
+  - 픽스처는 results 밖 (`outputs/`, git 무시)으로 옮긴다.
+  - `--out` 폴더 이름이 `eval_id`와 다르면 `eval.py`가 거부한다.
+
+<a id="r12"></a>
+**R12. 손으로 쓴 스키마 사본 (낮음)**
+- `bench/manifest.py:95-210`은 jsonschema가 없을 때 쓰는 손 검증이다.
+- `.venv-bench`에 jsonschema가 없으므로 (실측: `ModuleNotFoundError`) 지금은 이 사본이 실제 검증기다.
+- 스키마를 바꾸면 사본과 어긋난다.
+- **고칠 것**: jsonschema를 설치한다 (pip은 허용 목록). 사본은 지우고 스키마 파일 하나만 기준으로 삼는다.
+
+<a id="r14"></a>
+**R14.** `serve/README.md`에 서버 기동은 있지만 `bench.eval`과 `bench.compare` 명령은 없다. G4 전에 넣는다.
+
+<a id="r05"></a>
+**R05. Windows 우회 코드 (높음, 1절과 7절에 걸침)**
+- **증상**: 저장소 경로에 한글이 있어 Triton 캐시 경로가 디코딩 오류를 냈다. 기본 임시 폴더에는 빌드 권한이 없었다 (보고).
+- **지금의 우회**
+  - Git 밖의 `.venv-train/probe_local.py`가 `tempfile.mkdtemp`를 바꿔 끼운다.
+  - 셸 환경 변수로 Triton 캐시를 상대 경로로 바꾼다.
+- **문제**
+  - 문서화된 명령 `python train/train.py --one-step`만으로는 Codex의 실행이 재현되지 않는다.
+  - 다음 세션이나 사용자가 같은 오류를 다시 만난다.
+- **고칠 것**: 우회를 `train/` 안의 추적되는 코드로 옮기고, 왜 필요한지 한 줄 남긴다.
+
+## G2 판정: 조건부 통과
+
+TASKS G2의 세 항목을 실제 산출물로 확인했다.
+
+- **요청 형식이 I5와 같다** (실측).
+  - `bench/client.py`의 `build_chat_payload`를 확인했다.
+  - `metrics.json`의 `request`는 `temperature 0`, `max_tokens 32`, `chat_template_kwargs {"enable_thinking": false}`다.
+  - 평가 요청은 `stream=False`다.
+- **채점 테스트가 통과한다** (실측). `tests/bench`가 12/12 통과했다. 검사 대상은 `<think>` 제거, 정규화 없는 정확 일치, 중단 후 재개할 때 중복이 없는지다.
+- **B0 수치가 타당하다** (실측).
+  - n=385, id 중복 0, `eval_sha256`이 실제 파일과 같다.
+  - 정답 277, valid 380이다.
+  - 무효 5건은 thinking 누출이 아니다.
+    - 4건은 `get_virtual_card`라고 답했다. 정답 라벨은 `getting_virtual_card`다.
+    - 1건은 `**top_up_by_cash_or_cheque**`처럼 마크다운 굵게로 답했다.
+    - `<think>`는 0건이다.
+  - 다음 6개 라벨은 5문항 중 하나도 맞히지 못했다 (0/5). 학습으로 나아질 여지가 가장 큰 곳이다.
+    - `order_physical_card`
+    - `card_arrival`
+    - `getting_virtual_card`
+    - `get_physical_card`
+    - `topping_up_by_card`
+    - `beneficiary_not_allowed`
+- **서버를 내리고 락을 풀었다** (실측). `.locks/`에 `gpu.lock`과 `server.pid`가 없다.
+
+**조건**
+- R07과 R08을 고친 뒤에 커밋한다.
+- 속도 수치는 RAM이 바닥난 상태의 하한이다. 비교에 쓰기 전에 다시 잰다 (R09).
+- 정확도 베이스라인은 그대로 쓴다.
+
+## 잘 된 점
+
+- **Codex**
+  - 데이터가 바이트 단위로 재현된다. 공식 CSV 체크섬을 확인했고, 두 번 생성해 해시가 같다.
+  - 학습 문자열이 P로 시작하는지와 토큰 경계를 코드로 검사한다 (`train/inputs.py:64-74`).
+  - 진단에 메모리 보호 기준을 두고 지켰다. 그 결과 32GB 노트북이 멈추지 않았다.
+- **Antigravity**
+  - 평가를 중단했다가 다시 돌려도 중복이 생기지 않고, 다른 `eval_sha256`이 섞이면 거부한다.
+  - `127.0.0.1` 바인딩을 강제한다.
+  - 설치 전후에 다운로드를 검사한다.
+  - 측정이 끝나면 서버를 내리고 VRAM이 0 MiB가 됐는지까지 확인한다.
