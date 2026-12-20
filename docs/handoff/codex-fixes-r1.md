@@ -9,7 +9,7 @@
 - `AGENTS.md`
 - `docs/TASKS.md` X2K
 
-번호 순서대로 진행한다. 모두 CPU 작업이다. Kaggle 실행은 사용자가 브라우저에서 한다.
+번호 순서대로 진행한다. 로컬에서는 CPU 작업만 한다. Kaggle 실행은 Codex가 kaggle CLI로 한다 (P0-5, 12-20 개정). 사용자는 API 토큰만 준비한다.
 
 ## P0-1. R02: T4에서 bf16 오판정
 
@@ -91,6 +91,26 @@
   - status의 619는 Unsloth의 qwen4 pre-tokenizer 보정이 빠진 경로로 잰 값이다. 실제 학습 경로 (`gguf_packed=True`)는 458로, llama.cpp 서버의 값과 같다 (REVIEW R16, 실측).
   - 이 일치는 Unsloth가 덧붙이는 보정에 달려 있다. Kaggle 환경에서 보정이 빠지면 학습은 오류 없이 서버와 다른 토큰열로 진행된다. 검사가 있으면 G1에서 바로 드러난다.
 - **완료 기준**: 모의 테스트에서 토큰 수가 다르면 멈추는지 확인한다.
+
+## P0-5. Kaggle 실행을 CLI로
+
+12-20 20:40 추가. 사용자가 브라우저 작업을 하지 않도록, P0-4가 끝나면 Codex가 Kaggle을 직접 돌린다.
+
+- **시작 조건**: 사용자가 `%USERPROFILE%\.kaggle\kaggle.json`을 두었다고 알려 준 뒤 시작한다.
+- **할 일**
+  1. kaggle CLI를 설치한다. `kaggle config view`로 인증을 확인한다.
+  2. 입력 ZIP을 비공개 Dataset으로 올린다 (`kaggle datasets create`, 이미 있으면 `version`).
+  3. 노트북을 비공개 커널로 push한다. GPU와 인터넷을 켜고, 2번 Dataset을 붙인다.
+     - 가속기는 T4 x2여야 한다. `kaggle kernels push --help`에서 가속기 옵션과 값을 확인한다. 기본값 (P100 한 장)으로 돌리지 않는다.
+     - 노트북은 스모크 (①~④)까지만 실행되어야 한다. 본 학습 (⑤)은 G1 승인 전에 꺼져 있다.
+  4. `kaggle kernels status`로 끝날 때까지 기다린다. `kaggle kernels output`으로 결과를 `artifacts/runs/` 아래로 받는다.
+  5. G1 REPORT를 status에 TASKS X2 형식으로 옮기고 `READY FOR REVIEW: G1`을 적는다.
+- **지킬 것**
+  - 토큰 파일을 읽어서 출력하거나, 저장소에 복사하거나, 로그에 남기지 않는다.
+  - Kaggle 사용자 이름이 들어가는 `kernel-metadata.json`은 커밋하지 않는다 (`.gitignore` 처리됨).
+  - Dataset과 커널은 비공개로 만든다.
+  - 네트워크가 막혀 있으면 우회하지 않는다. status에 `BLOCKED: kaggle network`로 적고 멈춘다.
+- **완료 기준**: 커널 상태가 complete이고, 받은 출력에 G1 REPORT (s/step, loss, 피크 메모리, R16 토큰 검사, 어댑터 GGUF 저장 결과)가 있다.
 
 ## 하지 말 것
 
