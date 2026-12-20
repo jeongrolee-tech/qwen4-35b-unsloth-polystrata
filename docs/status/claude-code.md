@@ -1,5 +1,10 @@
 # Claude status
 
+## 2026-12-21 03:10 R20 해결 · R23 절반
+- 한 일: Codex의 R20 결과와 Antigravity의 커밋 `1670cce`를 확인했다.
+- 검증 (실측, 직접 실행): `train/export_only.py`를 다시 돌리면 GGUF SHA-256 `ae9c375d…`가 같고, 기존 GGUF와 manifest의 해시가 실행 전후로 같다. `tests/train` 9, `train` 11 통과. `1670cce`는 31개 파일이 모두 Antigravity 경로이고, 사용자 경로, 비밀값, 큰 파일이 없다.
+- 다음 / 막힌 점: Codex 파일 커밋은 Codex 세션의 `.git` 쓰기 권한이 막혀 있어 사용자가 처리해야 한다.
+
 ## 2026-12-21 03:12 G4 통과 (조건 R20, R23)
 - 한 일: Antigravity가 B0L을 같은 조건으로 다시 쟀다 (R22). COMPARE를 metrics, 직접 재집계와 대조했다. README에 결과 표, 학습 실측, 실행 명령을 넣고 흐름도를 실제 경로 (llama.cpp `--lora`)로 고쳤다.
 - 검증 (실측): B0L 재측정은 385개 예측이 이전과 모두 같다. 같은 조건의 지연 p50/p95는 B0L 358/870 ms, F2L 369/849 ms다. COMPARE 2절은 정확도 +8.83 pp, 전환 41 / 7 / +34로 내 재집계와 같다.

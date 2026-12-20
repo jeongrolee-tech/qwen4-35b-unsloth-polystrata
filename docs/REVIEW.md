@@ -69,10 +69,10 @@
 | [R17](#r17) | 낮음 | 공개 | 생성물 `notebooks/b77-input.zip`이 Git 대상이었다 | Claude (수정함) |
 | [R18](#r18) | 중간 | 서빙 | PowerShell 5.1에서 `Stop` + 네이티브 `2>&1`이 stderr 첫 줄에 예외를 낸다 (실행 전 수정) | Antigravity (수정함) |
 | [R19](#r19) | 중간 | 설계 | 밤 시간 상한이 재로드와 학습 전후 평가를 빼고 계산됐다 (실행 전 수정) | Claude, Codex (수정함) |
-| [R20](#r20) | 높음 | 학습 | Unsloth LoRA GGUF 내보내기가 winget 설치를 시도하다 실패했다. 복구 코드가 Git 밖 `artifacts/`에 있다 | Codex |
+| [R20](#r20) | 높음 | 학습 | Unsloth LoRA GGUF 내보내기가 winget 설치를 시도하다 실패했다 | Codex (수정함) |
 | [R21](#r21) | 높음 | 서빙 | 한글 경로가 PowerShell 5.1의 네이티브 stdout에서 CP949로 깨져 F2L이 LoRA를 못 찾았다 | Antigravity (수정함) |
 | [R22](#r22) | 중간 | 측정 | B0L과 F2L의 지연이 다른 조건 (앱 열림 / 닫힘)에서 측정됐다 | Antigravity (재측정함) |
-| [R23](#r23) | 낮음 | 협업 | Codex, Antigravity의 새 파일이 아직 Git에 없다 | Codex, Antigravity |
+| [R23](#r23) | 낮음 | 협업 | Codex의 새 파일이 아직 Git에 없다 (Antigravity는 커밋함) | 사용자, Codex |
 
 ---
 
@@ -583,3 +583,8 @@ TASKS G2의 세 항목을 실제 산출물로 확인했다.
 - 결론 "학습 후 정확도가 올랐다"는 같은 엔진, 같은 평가셋 해시, 같은 요청 설정에서 나온 수치로 뒷받침된다. 형식 효과를 뺀 관대 채점으로도 +4.94 pp다.
 - README에 실행 명령과 결과 요약을 넣었다.
 - 완성 조건: R20 (내보내기 복구 코드를 `train/`으로), R23 (두 에이전트의 새 파일 커밋).
+
+### 후속 확인 (12-21 03:10)
+
+- **R20 해결 (직접 실행)**: 복구 코드가 `train/export_only.py`로 옮겨졌다. `python -B train/export_only.py 20261221-0034-night-09842198`을 다시 돌리면 같은 SHA-256 (`ae9c375d…`)의 GGUF를 만들고, 기존 GGUF와 manifest는 바꾸지 않는다 (실행 전후 해시 동일). 밤 실행 워커는 Unsloth를 불러오기 전에 `UNSLOTH_LLAMA_CPP_PATH`를 llama.cpp 소스로, `UNSLOTH_AUTO_INSTALL=0`으로 둔다. 병합 테스트는 rank 32로 합친 ΔW가 두 원래 ΔW를 이어 붙인 것과 같은지 본다. `tests/train` 9개, `train` 11개 통과.
+- **R23 절반**: Antigravity가 `1670cce`로 커밋했다. 31개 파일이 모두 자기 경로이고, 사용자 폴더 경로, 비밀값, 1 MB 넘는 파일, `0.0.0.0` 바인딩이 없다 (직접 확인). Codex는 세션에서 `.git/index.lock` 쓰기가 막혀 커밋하지 못했다. AGENTS.md상 남의 경로는 커밋하지 않으므로, 사용자가 Codex에게 Git 쓰기를 허용하거나 직접 `train/`, `tests/train/`, `configs/train.yaml`, `notebooks/`, `data/processed/`, `docs/status/codex.md`를 커밋해야 한다.
