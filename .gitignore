@@ -8,6 +8,7 @@ models/
 artifacts/
 outputs/
 unsloth_compiled_cache/
+notebooks/*.zip
 
 # --- 외부 도구 설치 위치 (PolyStrata, llama.cpp) ---
 third_party/

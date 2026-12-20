@@ -76,6 +76,22 @@
 - **R05**: Windows Triton 우회를 추적되는 코드로 옮긴다. 로컬 학습을 다시 시도할 때만 필요하다.
 - **R11 병합**: `"ud-q4_k_xl"` 이름 확인과 로컬 병합. Kaggle 결과는 `merged_gguf: null`이다. 그래서 비교는 llama.cpp F2L로 한다.
 
+## P0-4. R16: 토크나이저 일치 검사
+
+12-20 20:15 추가. Kaggle 스모크 전에 끝낸다.
+
+- **할 일**
+  - `train/train.py`에서 토크나이저를 받은 직후에 두 가지를 검사한다. 스모크와 본 학습 모두 적용한다.
+    - `tokenizer.encode("activate_my_card", add_special_tokens=False)`의 길이가 3이다.
+    - eval-00000의 len(P)가 458이다. 렌더링은 `inputs.encode`와 같다.
+  - 하나라도 다르면 학습 전에 멈춘다. 두 값은 G1 REPORT에도 출력한다.
+  - status의 R10 표를 REVIEW R16의 값으로 고치고, 어떤 경로로 쟀는지 한 줄 적는다.
+  - 코드가 바뀌었으니 입력 ZIP을 다시 만들고 새 SHA-256을 status에 적는다.
+- **이유**
+  - status의 619는 Unsloth의 qwen4 pre-tokenizer 보정이 빠진 경로로 잰 값이다. 실제 학습 경로 (`gguf_packed=True`)는 458로, llama.cpp 서버의 값과 같다 (REVIEW R16, 실측).
+  - 이 일치는 Unsloth가 덧붙이는 보정에 달려 있다. Kaggle 환경에서 보정이 빠지면 학습은 오류 없이 서버와 다른 토큰열로 진행된다. 검사가 있으면 G1에서 바로 드러난다.
+- **완료 기준**: 모의 테스트에서 토큰 수가 다르면 멈추는지 확인한다.
+
 ## 하지 말 것
 
 - 로컬에서 1 step, 스모크, 본 학습을 돌리지 않는다. 사용자가 PC를 쓰는 중이다.

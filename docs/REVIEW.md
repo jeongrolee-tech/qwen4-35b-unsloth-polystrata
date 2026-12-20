@@ -15,6 +15,8 @@
 > - 사용자는 다른 작업 때문에 앱을 닫을 수 없다. 그래서 학습은 Kaggle로 간다.
 > - 7절 표의 0, 2, 4a 단계는 건너뛰고 4b로 간다. B0L(5단계)은 바로 돌릴 수 있다.
 > - 지시문은 개정판을 따른다.
+>
+> **12-20 20:15 [후속 점검 1](#후속-점검-1-12-20-2015)**: R02, R04, R07, R08, R12, R13 수정 확인. G2 통과. 새 발견 R15~R17.
 
 ## 한눈에 보기
 
@@ -40,7 +42,7 @@
 | 게이트 | 상태 | 근거 |
 |---|---|---|
 | G1 스모크 | 미도달 | 0 step. 1 step 진단이 RAM 보호 기준에서 중단 |
-| G2 베이스라인 | **조건부 통과** | [G2 판정](#g2-판정-조건부-통과) |
+| G2 베이스라인 | **통과** (20:15) | [G2 판정](#g2-판정-조건부-통과), [후속 점검 1](#후속-점검-1-12-20-2015) |
 | G3 학습 산출물 | 미도달 | manifest 없음 |
 | G4 최종 | 미도달 | |
 
@@ -62,6 +64,9 @@
 | [R12](#r12) | 낮음 | 평가 | `.venv-bench`에 jsonschema가 없어서, 손으로 쓴 스키마 사본 (약 115줄)이 실제로 쓰인다 | Antigravity |
 | [R13](#r13) | 낮음 | 협업 | `local.env` 파서가 3벌이고 BOM 처리가 서로 다르다 | Antigravity |
 | [R14](#r14) | 낮음 | 문서 | 평가·비교 실행 명령이 `serve/README.md`에 없다 | Antigravity |
+| [R15](#r15) | 높음 | 협업 | 19:15 GPU 락이 남아 있는데 llama-server는 이미 꺼졌다. B0L 결과 없음 | Antigravity, 사용자 |
+| [R16](#r16) | 중간 | 학습↔서빙 | Codex의 R10 토큰 수 (619)는 Unsloth 보정이 빠진 토크나이저로 쟀다. 실제 학습 경로는 458로 서버와 같다 | Codex |
+| [R17](#r17) | 낮음 | 공개 | 생성물 `notebooks/b77-input.zip`이 Git 대상이었다 | Claude (수정함) |
 
 ---
 
@@ -416,3 +421,79 @@ TASKS G2의 세 항목을 실제 산출물로 확인했다.
   - `127.0.0.1` 바인딩을 강제한다.
   - 설치 전후에 다운로드를 검사한다.
   - 측정이 끝나면 서버를 내리고 VRAM이 0 MiB가 됐는지까지 확인한다.
+
+---
+
+## 후속 점검 1 (12-20 20:15)
+
+- 기준: `9ec4ffb` + 작업 트리. status 최신 항목은 Codex 19:14, Antigravity 18:12다.
+- 방법: 수정된 코드를 읽었다. `tests/bench`를 다시 돌렸다. 락, 프로세스, 서버 로그를 확인했다. 프롬프트 토큰 수를 세 가지 방법으로 다시 쟀다 (CPU만 사용).
+
+### 수정 현황
+
+| ID | 상태 | 근거 |
+|---|---|---|
+| R02 | 수정됨 (보고) | Unsloth `is_bfloat16_supported()` 사용. 모의 테스트 `train/test_kaggle.py` |
+| R04 | 수정됨 (실측) | `serve/common.ps1:98`이 락의 첫 단어가 `antigravity`인지 본다. `-SkipGpuLockCheck` 없음 |
+| R06 | 준비됨, 미실행 | 노트북과 입력 ZIP 준비 (보고). Kaggle 실행은 사용자 차례다 |
+| R07 | 수정됨 (실측) | 커밋 대상 파일에 사용자 폴더 경로 0건. 남은 곳은 ignore 대상 (`configs/local.env`, `outputs/`)뿐이다 |
+| R08 | 수정됨 (실측) | 픽스처는 `outputs/smoke/`로 옮겼다. `bench/eval.py:191-204`가 폴더 이름 ≠ eval_id, results 아래 `--limit` 실행을 거부한다 |
+| R09 | 표기됨 (실측) | COMPARE.md에 "작업 중 측정 (하한)"이 있다 |
+| R10 | 확인됨 (실측) | [R16](#r16). 학습 경로와 llama.cpp 서버 모두 eval-00000이 458 토큰이다 |
+| R12, R13 | 수정됨 (실측) | `bench/manifest.py`가 jsonschema를 쓰고 local.env를 utf-8-sig로 읽는다. `tests/bench` 16/16 통과 |
+| R03 | 진행 중 | llama.cpp 설치됨. B0L 첫 시도가 중단됐다 ([R15](#r15)) |
+| R05, R11 | 보류 | Kaggle 결정으로 미뤘다 (일지 J13) |
+| R14 | 미확인 | |
+
+<a id="r15"></a>
+### R15. 남은 GPU 락 (높음, Antigravity · 사용자)
+
+- `.locks/gpu.lock` 내용은 `antigravity A5-B0L 2026-12-20T19:15`다 (실측, 20:14).
+- `.locks/server.pid`의 llama-server (PID 25048)는 돌고 있지 않다. `nvidia-smi`는 0 MiB다 (실측).
+- 서버 로그는 기동 41초 뒤, 네 번째 요청을 받는 중에 끝난다. 오류 줄은 없다 (실측). 서버는 `Start-Process`로 분리 실행했다. 원인은 확인하지 못했다.
+- B0L 결과 폴더는 어디에도 없다 (실측). Antigravity status는 18:12 이후 갱신되지 않았다.
+- 지금 이 락이 막는 작업은 B0L뿐이다. Codex는 로컬 GPU를 쓰지 않는다.
+- 첫 요청 prefill은 458 토큰에 29초 (15.6 tok/s)였다. 다음 요청부터는 접두사 캐시 덕분에 요청당 약 1초였다 (실측, 서버 로그). 385행 전체는 10분 안팎으로 추정한다.
+- 실행 인자는 `-c 8192 --jinja -fa on --cache-type-k q8_0 --cache-type-v q8_0 --n-cpu-moe 40`이다. 점검 시점의 가용 RAM은 0.93 GiB였다 (실측).
+- 규칙상 남의 락은 지우지 않는다. 그래서 정리는 Antigravity나 사용자가 한다 ([지시](handoff/antigravity-fixes-r1.md#p0-4-r15-남은-락-정리와-b0l-재시도)).
+
+<a id="r16"></a>
+### R16. Codex의 R10 토큰 수는 다른 토크나이저로 잰 값이다 (중간, Codex)
+
+같은 다섯 행의 len(P)를 다시 쟀다. 렌더링은 `add_generation_prompt=True`, `enable_thinking=False`다.
+
+| 방법 | eval-00000 | 00001 | 00002 | 00003 | 00004 |
+|---|---:|---:|---:|---:|---:|
+| Unsloth 보정 경로 (실측): `gguf_packed._extra_gguf_config_archs()` 안에서 `AutoTokenizer` | 458 | 451 | 455 | 456 | 456 |
+| llama.cpp 서버 (실측): B0L 첫 요청의 `prompt eval` 로그 | 458 | | | | |
+| Codex 보고 | 619 | 612 | 616 | 617 | 617 |
+
+- 차이는 모든 행에서 161로 같다. 행마다 다른 부분 (사용자 질문)은 똑같이 잘리고, 공통 부분인 77개 라벨 목록에서만 차이가 난다.
+- **원인**
+  - 이 GGUF의 `tokenizer.ggml.pre`는 transformers가 모르는 `qwen4`다. transformers 단독으로는 아키텍처 `qwen4exp`부터 거부한다 (실측).
+  - Unsloth는 여기에 Qwen 3.5 분할 규칙을 덧붙인다 (`unsloth/models/gguf_packed_archs.py:1821-1827`).
+  - 보정이 없으면 `_my`가 `_`와 `my`로 갈라진다 (추정). 라벨 77개의 밑줄은 모두 176개다 (실측).
+  - 보정 경로와 `llama-tokenize` 둘 다 `activate_my_card`를 `activate`, `_my`, `_card` 3토큰으로 자른다 (실측).
+- **결론**
+  - 실제 학습 경로 (`FastLanguageModel.from_pretrained(..., gguf_packed=True)`, `train/train.py:108`)는 서버와 같은 토큰을 본다. R10은 닫는다.
+  - Codex 표는 보정이 빠진 경로로 잰 값이다 (추정. 측정 코드가 Git에 없다). 학습 길이 614~674도 같은 이유로 약 160 길게 잡혔다. 1024 상한까지 여유가 더 있다.
+- **남은 위험**: Kaggle의 Unsloth나 transformers 버전에서 이 보정이 빠지면, 학습은 서버와 다른 토큰열로 진행된다. 오류도 나지 않는다. 그래서 학습 코드에 토큰 수 검사를 넣는다 ([Codex 지시 P0-4](handoff/codex-fixes-r1.md#p0-4-r16-토크나이저-일치-검사)).
+
+<a id="r17"></a>
+### R17. 입력 ZIP이 Git 대상이었다 (낮음, Claude)
+
+- `notebooks/b77-input.zip` (105,941 bytes)은 ignore되지 않았다 (실측). 코드나 데이터를 바꿀 때마다 다시 만드는 생성물이다.
+- `.gitignore`에 `notebooks/*.zip`을 추가했다.
+
+### G2: 통과
+
+- 조건이던 R07, R08을 고쳤다 (실측).
+- 남은 조건은 속도 재측정 (R09)이었다. 사용자가 앱을 닫을 수 없어서, 재측정 대신 "작업 중 측정 (하한)" 표기로 바꿨다 (일지 J13).
+- 에이전트 파일 커밋은 각 에이전트가 한다. R07 때문에 걸어 둔 커밋 보류는 푼다.
+
+### 다음
+
+1. 사용자: Antigravity 창을 확인한다. 멈춰 있으면 R15 지시를 전달한다.
+2. Codex: P0-4 (R16 검사)를 넣고 ZIP을 다시 만든다.
+3. 사용자: Kaggle에서 노트북 ①~④ (스모크)를 돌리고 G1 REPORT를 전달한다.
+4. Antigravity: B0L 385행.

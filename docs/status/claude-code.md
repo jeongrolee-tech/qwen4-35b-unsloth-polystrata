@@ -1,5 +1,10 @@
 # Claude status
 
+## 2026-12-20 20:15 후속 점검 1 DONE · G2 통과
+- 한 일: R1 수정 확인 → `docs/REVIEW.md` 후속 점검 1. 새 발견 R15 (남은 GPU 락), R16 (Codex 토큰 수 측정 경로), R17 (입력 ZIP). 두 지시문에 P0-4 추가. `.gitignore`에 `notebooks/*.zip`.
+- 검증 (실측): `tests/bench` 16/16. 커밋 대상 파일에 사용자 폴더 경로 0건. 락은 `antigravity A5-B0L 19:15`인데 PID 25048은 없고 VRAM 0 MiB. eval-00000 len(P)는 Unsloth 보정 경로 458 = llama.cpp 서버 로그 458 (Codex 보고 619).
+- 다음 / 막힌 점: 사용자가 Antigravity 상태를 확인해야 B0L이 풀린다. Codex P0-4 뒤 사용자가 Kaggle 스모크 → G1.
+
 ## 2026-12-20 결정: 학습은 Kaggle
 - 이유: 사용자가 다른 작업 때문에 앱을 닫을 수 없다. 앱이 열린 상태로는 로컬 학습이 RAM 보호 기준에 걸린다 (R01).
 - 바뀐 것: Codex 지시문을 Kaggle 중심으로 개정했다 (R02, R06이 P0). Antigravity는 B0L을 바로 돌릴 수 있다. 학습본 비교는 llama.cpp B0L↔F2L로 한다.
