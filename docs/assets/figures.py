@@ -70,7 +70,8 @@ def collect():
     fixed = [i for i in before if not before[i]["correct"] and after[i]["correct"]]
     format_only = sum(strip_md(before[i]["prediction"]) == before[i]["label"] for i in fixed)
     data["changes"] = {"format_only": format_only, "classification": len(fixed) - format_only,
-                       "broken": sum(before[i]["correct"] and not after[i]["correct"] for i in before)}
+                       "broken": sum(before[i]["correct"] and not after[i]["correct"] for i in before),
+                       "identical": sum(before[i]["prediction"] == after[i]["prediction"] for i in before)}
     data["lenient_b0l"] = sum(strip_md(r["prediction"]) == r["label"] for r in before.values())
 
     api = lambda d: round(jload(ROOT / d / "speed_api.json")["summary"]["decode_tok_s_mean"], 1)
@@ -150,7 +151,7 @@ def fig_changes(d):
     ax.grid(axis="y", visible=False)
     ax.set_xlabel("문장 수 (385개 중)")
     net = c["format_only"] + c["classification"] - c["broken"]
-    fig.tight_layout(rect=title(fig, f"학습 후 답이 바뀐 문장: 순증 +{net}개", "llama.cpp, 학습 전 (B0L) 대비 학습 후 (F2L). 나머지 337개는 답이 같다."))
+    fig.tight_layout(rect=title(fig, f"학습 후 답이 바뀐 문장: 순증 +{net}개", f"llama.cpp, 학습 전 (B0L) 대비 학습 후 (F2L). 나머지 {385 - c['format_only'] - c['classification'] - c['broken']}개는 맞고 틀림이 그대로다 (답까지 같은 문장 {c['identical']}개)."))
     fig.savefig(OUT / "fig2_changes.png")
 
 
@@ -243,7 +244,7 @@ def fig_speed(d):
     label_bars(a, bars, lambda v: f"{v:.1f}", horizontal=True)
     a.set_xlim(0, 100)
     a.set_xlabel("생성 속도 (토큰/초, 높을수록 좋음)")
-    a.set_title("답을 만드는 속도 (128토큰, 같은 API 벤치마크)", loc="left", color=INK, fontsize=10.5)
+    a.set_title("답을 만드는 속도 (최대 128토큰, 같은 API 벤치마크)", loc="left", color=INK, fontsize=10.5)
     rows = [("PolyStrata 앱 열림", "b0_busy", GRAY), ("PolyStrata 앱 닫힘", "b0_idle", POLY),
             ("llama.cpp 앱 열림", "b0l_busy", GRAY), ("llama.cpp 앱 닫힘", "b0l_idle", LLAMA), ("llama.cpp+LoRA 앱 닫힘", "f2l", LLAMA)][::-1]
     ys = range(len(rows))
@@ -258,12 +259,12 @@ def fig_speed(d):
     for ax in (a, b):
         ax.grid(axis="y", visible=False)
     fig.tight_layout(rect=title(fig, "두 엔진의 속도: 앱을 닫은 같은 조건에서는 PolyStrata 생성 속도가 2.3배",
-          "학습 전 모델. 회색 = 앱이 열린 상태 (가용 RAM 0.5~2.5 GiB). 막대 = 중간값, 숫자 = 중간값 / 느린 쪽 5% (ms)."))
+          "학습 전 모델. 회색 = 앱이 열린 상태. 막대 = 중간값, 숫자 = 중간값 / 느린 쪽 5% (ms)."))
     fig.savefig(OUT / "fig6_engine_speed.png")
 
 
 if __name__ == "__main__":
-    data = collect() if RUN.exists() else jload(SNAPSHOT)
+    data = collect() if RUN.exists() and (ROOT / "outputs").exists() else jload(SNAPSHOT)
     for f in (fig_accuracy, fig_changes, fig_training, fig_memory, fig_ram_start, fig_speed):
         f(data)
     print(json.dumps({k: data[k] for k in ("eval", "changes", "lenient_b0l", "decode_api")}, ensure_ascii=False))

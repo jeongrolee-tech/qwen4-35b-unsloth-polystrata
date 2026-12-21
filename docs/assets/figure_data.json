@@ -52,7 +52,8 @@
  "changes": {
   "format_only": 12,
   "classification": 29,
-  "broken": 7
+  "broken": 7,
+  "identical": 310
  },
  "lenient_b0l": 280,
  "decode_api": {
