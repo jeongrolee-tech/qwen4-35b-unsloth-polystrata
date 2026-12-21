@@ -1,5 +1,10 @@
 # Claude status
 
+## 2026-12-21 16:40 README 흐름 정리 DONE
+- 한 일: 사용자 요청으로 README의 "실행 방법" 절을 지우고, "흐름"의 ASCII 그림을 단순한 Mermaid 그림으로 바꿨다 (J21).
+- 검증: mermaid.ink로 렌더링해 문법 오류 없음, 라벨 줄바꿈 확인. README의 나머지 링크와 그림 경로는 그대로다.
+- 다음 / 막힌 점: 로컬 커밋만 했다. GitHub push는 사용자 확인 뒤.
+
 ## 2026-12-21 16:20 GitHub push DONE
 - 한 일: 사용자가 준 GitHub 저장소를 `origin`으로 등록하고 `main`에 push했다 (사용자 요청, 반례 검사 통과 뒤). 원격에는 GitHub이 만든 첫 커밋 (README 2줄)이 있었다. 강제 push로 지우지 않고 병합했으며 README는 로컬 것을 남겼다 (`235e720`). rebase는 문서에 적힌 커밋 해시를 바꾸므로 쓰지 않았다.
 - 검증: 병합 커밋의 트리가 `a62c772`와 같다 (`git diff HEAD^1 HEAD` 비어 있음). `git ls-remote origin main`이 로컬 HEAD와 같다. README의 링크와 그림 10개가 push된 트리에 모두 있다.

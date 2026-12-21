@@ -21,7 +21,6 @@ Qwen4-35B-A3B 4비트 GGUF (`UD-Q4_K_XL`)에 Unsloth로 LoRA를 학습하고, �
 - [3. 메모리: 병목은 RAM](#3-메모리-병목은-ram)
 - [4. 두 엔진 비교: PolyStrata와 llama.cpp](#4-두-엔진-비교-polystrata와-llamacpp)
 - [5. 실패와 복구](#5-실패와-복구)
-- [실행 방법](#실행-방법)
 
 ## 무엇을 했나
 
@@ -162,38 +161,18 @@ Qwen4-35B-A3B 4비트 GGUF (`UD-Q4_K_XL`)에 Unsloth로 LoRA를 학습하고, �
 
 어댑터를 GGUF 변환보다 먼저 저장해 둔 덕분에, 내보내기가 실패해도 다시 학습하지 않았다. 과정 전체는 [작업 일지](docs/claude-code-journal.md) J17, J18에 있다.
 
-## 실행 방법
-
-1. `configs/local.env.example`을 `configs/local.env`로 복사하고 `QWEN4_GGUF_DIR`을 채운다.
-2. 가상환경을 만든다. 학습은 `.venv-train` (`train/setup_env.ps1`, `train/requirements.txt`), 평가는 `.venv-bench` (`bench/requirements.txt`). llama.cpp 바이너리는 `third_party/llama.cpp`, 소스는 `third_party/llama.cpp-src` (어댑터 변환용)에 둔다.
-3. 데이터를 만든다: `.venv-train\Scripts\python -B train\prepare_data.py --csv-dir <banking77 CSV 폴더>`.
-4. 무거운 앱을 닫는다 (가용 RAM 16 GiB 이상). 학습부터 비교까지 한 번에 돌린다.
-
-   ```powershell
-   .\train\run_night.ps1; .\serve\run_night_eval.ps1
-   ```
-
-   - 앞 스크립트: 스모크 5 step → 속도 기준 (G1) → 본 학습 → 어댑터 GGUF와 `artifacts/runs/<run_id>/manifest.json`.
-   - 뒤 스크립트: B0L (이미 있으면 건너뜀) → manifest를 검증한 최신 run으로 F2L → `results/COMPARE.md`.
-   - 둘 다 `-DryRun`으로 GPU 없이 흐름만 확인할 수 있다.
-5. 이미 학습한 run의 어댑터 GGUF만 다시 만들 때: `.venv-train\Scripts\python -B train\export_only.py <run_id>`.
-6. 엔진 속도 비교: `.\serve\run_r24_bench.ps1` (가용 RAM 19 GiB 미만이면 시작하지 않는다).
-7. 이 문서의 그래프: `py -3.12 -m venv .venv-docs`, `.venv-docs\Scripts\pip install matplotlib`, `.venv-docs\Scripts\python -B docs\assets\figures.py`. 원본 산출물이 없으면 `docs/assets/figure_data.json`으로 그린다.
-
 ## 흐름
 
-```
-PolyAI/banking77 ─► train/prepare_data.py ─► data/processed/{labels.json, train.jsonl, eval.jsonl}
-                                                  │                          │
-베이스 GGUF (configs/local.env)                    ▼                          │
-   ├─► train/ (Unsloth GGUF LoRA) ─► artifacts/runs/<run_id>/                │
-   │                                 adapter, adapter_gguf, manifest.json    │
-   │                                        │ adapter_gguf (manifest 검증 후) │
-   ├─► serve/ llama.cpp (127.0.0.1:8081/v1) ◄┘  B0L: 베이스, F2L: --lora      │
-   └─► serve/ PolyStrata (127.0.0.1:8080/v1)    B0: 베이스만                  │
-                    │                                                         │
-                 bench/eval.py ◄──────────────────────────────────────────────┘
-                    └─► results/<eval_id>/ ─► bench/compare.py ─► results/COMPARE.md
+```mermaid
+flowchart LR
+    data["banking77"] --> train["Unsloth<br/>LoRA 학습"]
+    base["Qwen4-35B GGUF"] --> train
+    base --> llama["llama.cpp<br/>학습 전 · 후"]
+    train -->|어댑터| llama
+    base --> poly["PolyStrata<br/>학습 전"]
+    llama --> eval["평가<br/>정확도 · 속도"]
+    poly --> eval
+    eval --> cmp["비교<br/>학습 전후<br/>두 엔진"]
 ```
 
 설계 근거와 호환성 검토는 [docs/PLAN.md](docs/PLAN.md)에 있다. 학습이 로컬에서 안 될 때를 위해 Kaggle T4 x2 노트북 (`notebooks/`)도 준비했지만 쓰지 않았다.
