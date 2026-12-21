@@ -17,6 +17,7 @@ class EvalRun:
     metrics: dict[str, Any]
     predictions: dict[str, dict[str, Any]]
     speed: dict[str, Any] | None
+    speed_api: dict[str, Any] | None = None
 
     @property
     def eval_id(self) -> str:
@@ -64,7 +65,9 @@ def discover_runs(results_dir: Path) -> list[EvalRun]:
         preds = load_predictions_map(run_dir / "predictions.jsonl")
         speed_file = run_dir / "speed.json"
         speed = json.loads(speed_file.read_text(encoding="utf-8")) if speed_file.is_file() else None
-        runs.append(EvalRun(dir_path=run_dir, metrics=metrics, predictions=preds, speed=speed))
+        speed_api_file = run_dir / "speed_api.json"
+        speed_api = json.loads(speed_api_file.read_text(encoding="utf-8")) if speed_api_file.is_file() else None
+        runs.append(EvalRun(dir_path=run_dir, metrics=metrics, predictions=preds, speed=speed, speed_api=speed_api))
 
     case_order = {"B0": 0, "F1": 1, "B0L": 2, "F2L": 3}
     runs.sort(key=lambda r: (case_order.get(r.case, 99), r.eval_id))
@@ -247,14 +250,24 @@ def render_compare_markdown(runs: list[EvalRun]) -> str:
 
     # 3. Speed metrics (PolyStrata rows only per docs/TASKS.md A6)
     poly_speed_runs = [r for r in runs if r.engine == "polystrata" and r.speed is not None]
+    api_speed_runs = [r for r in runs if r.speed_api is not None]
+    has_both_engines_api = (
+        any(r.engine == "polystrata" for r in api_speed_runs)
+        and any(r.engine == "llamacpp" for r in api_speed_runs)
+    )
     lines.extend(["## 3. PolyStrata Speed & Memory (`speed.json`)", ""])
     if not poly_speed_runs:
         lines.append("_No PolyStrata `speed.json` files found yet._")
         lines.append("")
     else:
+        poly_cond_note = (
+            "> 측정 조건 (R24): 데스크톱 앱을 닫은 상태(가용 RAM ≥ 19 GiB)에서 측정했습니다."
+            if has_both_engines_api
+            else "> 측정 조건 (R09): 데스크톱 앱이 열린 상태에서 측정된 **작업 중 측정 (하한)** 수치입니다."
+        )
         lines.extend(
             [
-                "> 측정 조건 (R09): 데스크톱 앱이 열린 상태에서 측정된 **작업 중 측정 (하한)** 수치입니다.",
+                poly_cond_note,
                 "",
                 "| eval_id | prompt | tokens in | out | TTFT (s) | prefill (tok/s) | decode (tok/s) | cache hit | MTP acc | peak VRAM (GiB) | peak RAM (GiB) |",
                 "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
@@ -277,8 +290,35 @@ def render_compare_markdown(runs: list[EvalRun]) -> str:
                 )
         lines.append("")
 
-    # 4. Server args record for reproducibility
-    lines.extend(["## 4. Run Metadata", ""])
+    # 3b. Cross-engine API speed & 385-row latency (same idle condition, no cross-engine accuracy delta)
+    if api_speed_runs:
+        lines.extend(["## 4. API Speed & 385-Row Latency (`speed_api.json`)", ""])
+        if has_both_engines_api:
+            lines.append(
+                "> 측정 조건 (R24): 두 엔진 모두 데스크톱 앱을 닫은 상태(가용 RAM ≥ 19 GiB)에서 동일 API 설정(`max_tokens=128, warmup=1, repeats=2`)으로 측정했습니다. (I6: 엔진이 다른 정확도 차이는 계산하지 않습니다.)"
+            )
+            lines.append("")
+        lines.extend(
+            [
+                "| eval_id | engine | 385-row p50 (ms) | 385-row p95 (ms) | API TTFT p50 (ms) | API TTFT p95 (ms) | API decode mean (tok/s) | API peak VRAM (GiB) |",
+                "|---|---|---:|---:|---:|---:|---:|---:|",
+            ]
+        )
+        for r in api_speed_runs:
+            assert r.speed_api is not None
+            s = r.speed_api.get("summary") or {}
+            m = r.metrics
+            lines.append(
+                f"| `{r.eval_id}` | {r.engine} | "
+                f"{_fmt_ms(float(m['latency_ms_p50']))} | {_fmt_ms(float(m['latency_ms_p95']))} | "
+                f"{_fmt_ms(s.get('ttft_ms_p50'))} | {_fmt_ms(s.get('ttft_ms_p95'))} | "
+                f"{_fmt_num(s.get('decode_tok_s_mean'))} | {_fmt_num(s.get('vram_peak_gib'))} |"
+            )
+        lines.append("")
+
+    # 4/5. Server args record for reproducibility
+    meta_section = "## 5. Run Metadata" if api_speed_runs else "## 4. Run Metadata"
+    lines.extend([meta_section, ""])
     for r in runs:
         m = r.metrics
         lines.append(f"- **`{r.eval_id}`**: `eval_sha256={r.eval_sha256}`, `server_args={m.get('server_args', '')!r}`")

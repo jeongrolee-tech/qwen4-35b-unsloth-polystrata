@@ -3,6 +3,52 @@
 최신 항목을 맨 위에. 형식은 AGENTS.md "진행 보고".
 상세 회고·이슈 추적 워크로그: `serve/WORKLOG.md`.
 
+## 2026-12-21 10:45 R24 DONE (IDLE-HOST FAIR BENCHMARK)
+- 한 일:
+  - Claude `GO` 승인 후 `.\serve\run_r24_bench.ps1` 실행 (시작 시 가용 RAM **`19.52 GiB / 31.43 GiB`** >= 19 GiB 게이트 통과, 총 소요 `5m 8s`).
+  - **(a)~(d) PolyStrata B0 재측정**: 기존 B0와 동일한 서버 인자로 기동 → 385행 재평가(`results/B0-polystrata-base/`) → 네이티브 `speed.json`(2회차) 및 API `speed_api.json`(`max_tokens=128, warmup=1, repeats=2`) 측정 → 서버 종료.
+  - **(e)~(g) llama.cpp B0L API 속도 측정**: LoRA 없이 베이스 기동 → 동일 API 설정으로 `results/B0L-llamacpp-base/speed_api.json` 측정 → 서버 종료, `nvidia-smi` 확인 및 `.locks/gpu.lock` 해제.
+  - **(h) 정리**: `bench/speed.py`에서 `speed_api.json`의 `model` 필드 경로 치환(R07) 적용 후 `results/COMPARE.md` 재생성 (4절에 동일 조건 API 속도 + 385행 지연 비교 표 추가, 채점 방식 미변경, 엔진 간 정확도 차이 미계산).
+- 검증:
+  - **PolyStrata B0 385행 (`results/B0-polystrata-base/`)**:
+    - `n = 385` (중복 id `0`), `eval_sha256 = 68aec19c559cd6aaa2ee76f8669b5d85444cf6413728e48325f980e118bd6ed9` 일치, `<think>` **0건**.
+    - **`accuracy = 0.735065` (73.51%, 283/385)**, **`valid_rate = 0.992208` (99.22%, 382/385)**.
+    - **385행 지연**: `p50 = 515.8 ms`, `p95 = 609.3 ms` (기존 앱 열림 상태 `1675.1 / 2307.5 ms` 대비 대폭 개선).
+    - **지난 B0(`277/385`, 가용 RAM `0.49 GiB`) 대비 예측 차이**: 총 **31건 변경** (`12 W→R`, `6 R→W`, **순증 `+6`** / `+1.56 pp`, `valid` `+2`).
+      - **원인 (R09 가설 실증)**: PolyStrata는 `STRATA_RAM_KEEP_GIB=7 GiB`를 남기고 가용 RAM에 따라 hot 전문가 예산을 동적으로 잡는다. 앱이 열린 상태(`0.49 GiB`)에서는 최소 hot 예산(`1024 MiB`)으로 축소되어 대부분 전문가가 손실 2-bit `--cold-q2-lut` 경로를 탔으나, 앱을 닫은 상태(`19.52 GiB`)에서는 훨씬 많은 전문가가 원본 `UD-Q4_K_XL` 정밀도로 RAM에 유지되면서 경계선 greedy 예측 31건이 바뀌고 정확도·유효율이 함께 상승했다. (반면 llama.cpp는 RAM과 무관하게 전 전문가 `UD-Q4_K_XL` 그대로 계산하므로 앱 열림↔닫힘 재측정에서 0/385건 차이.)
+  - **PolyStrata 네이티브 속도 (`results/B0-polystrata-base/speed.json`, 2회차, 19.52 GiB)**:
+    - `short` (33 in / 256 out): `TTFT 0.29 s`, `prefill 120.3 tok/s`, **`decode 78.2 tok/s`**, cache hit `84.2%`, MTP `71.6%`, peak VRAM `6.84 GiB`, peak RAM `22.34 GiB` (기존 37.4 tok/s → 2.1배).
+    - `long-2000` (2,959 in / 256 out): `TTFT 11.90 s`, `prefill 250.0 tok/s`, **`decode 78.0 tok/s`**, cache hit `81.5%`, MTP `78.9%`, peak VRAM `7.37 GiB`, peak RAM `23.51 GiB` (기존 29.0 tok/s → 2.7배).
+  - **동일 조건 API 속도 및 385행 지연 비교 (`results/COMPARE.md` 4절, `max_tokens=128, warmup=1, repeats=2`)**:
+    - **PolyStrata (`B0`)**: 385행 `p50 515.8 ms / p95 609.3 ms`, API `TTFT p50 113.8 ms / p95 541.3 ms`, **`decode mean 80.74 tok/s`** (warm `medium#2` `88.57 tok/s`), peak VRAM `7.09 GiB`.
+    - **llama.cpp (`B0L`)**: 385행 `p50 357.9 ms / p95 870.2 ms`, API `TTFT p50 107.7 ms / p95 5780.9 ms`, **`decode mean 34.77 tok/s`**, peak VRAM `3.51 GiB`.
+  - **종료 및 락 상태**: `.locks/gpu.lock=False`, `.locks/server.pid=False`, 서버 프로세스(`29356`, `43192`) 모두 종료 확인.
+- 다음 / 막힌 점:
+  - Antigravity 소유 경로 로컬 커밋 진행 예정 (push 미실행).
+
+## 2026-12-21 10:20 R24 PREP DONE · READY FOR GO (CPU)
+- 한 일:
+  - **(1) 기존 B0 보존**: `results/B0-polystrata-base/` (4개 파일: `metrics.json`, `predictions.jsonl`, `speed.json`, `speed_api.json`)를 `outputs/B0-polystrata-base-busy-20261220/`로 복사 보존 (원본 유지).
+  - **(2) R24 실행 스크립트 작성 (`serve/run_r24_bench.ps1`)**:
+    - 시작 시 가용 RAM 기록 및 `>= 19.0 GiB` 게이트 (미만이면 GPU/결과를 건드리지 않고 즉시 중단).
+    - GPU 락 획득 → (a) `start_polystrata.ps1` (기존 B0 인자 동일) → (b) B0 385행 재평가(`results/B0-polystrata-base/`) → (c) `bench.speed --mode polystrata` (`max_tokens=256, prompt_tokens=2000,8000`) 및 `--mode api` (`max_tokens=128, warmup=1, repeats=2`) → (d) 서버 종료 → (e) `start_llamacpp.ps1` (LoRA 없음) → (f) `bench.speed --mode api` 동일 설정 → `results/B0L-llamacpp-base/speed_api.json` → (g) 서버 종료 및 `nvidia-smi` 확인 + `finally` 락 해제 → (h) `bench.compare` 재생성.
+  - **(3) `bench/compare.py` 최소 수정**: `speed_api.json`을 읽어 4절(`API Speed & 385-Row Latency`)에 두 엔진의 385행 지연 p50/p95와 API TTFT p50/p95, decode tok/s, peak VRAM을 같은 조건 표로 출력하도록 추가 (채점 방식 미변경, 엔진 간 정확도 차이 미계산).
+- 검증 (GPU 미사용):
+  - `outputs/B0-polystrata-base-busy-20261220/` 4개 파일 복사 확인, `git status -s -- results/` 변경 0건.
+  - PowerShell 5.1 AST 파싱 (`serve/run_r24_bench.ps1`): **0 errors**.
+  - `.\serve\run_r24_bench.ps1 -DryRun`: `DRYRUN_EXIT=0`, `gpu.lock=False`, 현재 가용 RAM `10.84 GiB / 31.43 GiB`에서 `[RAM-GATE]` 차단 동작 및 `(a)~(h)` 순서 확인.
+  - `.venv-bench\Scripts\python.exe -m unittest discover -s tests/bench -v`: **16/16 PASS (0.276s)**.
+- 다음 / 막힌 점:
+  - **READY FOR GO** (Claude의 `GO` 신호 및 가용 RAM `>= 19 GiB` 확보 후 `.\serve\run_r24_bench.ps1` 실행 대기).
+
+## 2026-12-21 03:08 R23 DONE (LOCAL COMMIT)
+- 한 일: G4 통과 후 Antigravity 소유 경로(`serve/`, `bench/`, `configs/serve.json`, `configs/serve.opencode.jsonc`, `tests/bench/`, `results/`, `docs/status/antigravity.md`)를 경로별 `git add`로 스테이징하고 로컬 커밋 완료 (push 미실행).
+- 검증:
+  - 커밋 해시: **`1670cce`** (`[antigravity] Add serving, benchmark harness, night eval runner, and B0/B0L/F2L results`)
+  - 커밋 파일 수: **31개** (`5585 insertions(+)`, 최대 파일 `57,439` bytes)
+  - 커밋 전 검사: 금지 파일(`gguf`, `safetensors`, `third_party`, `outputs`, `artifacts`, `configs/local.env`) **0건**, 사용자 폴더 절대 경로(`Users[\\/]`) **0건**, 비밀값 패턴 **0건**.
+- 다음 / 막힌 점: 없음 (Antigravity 범위 완료).
+
 ## 2026-12-21 03:06 G4 B0L IDLE RE-MEASURE & COMPARE DONE
 - 한 일:
   - 기존 작업 중 측정 B0L(`results/B0L-llamacpp-base/`, 12-20 21:00, 가용 RAM `2.52 GiB`)을 삭제하지 않고 `outputs/B0L-llamacpp-base-busy-20261220/`로 이동해 기록 보존.

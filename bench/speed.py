@@ -17,6 +17,13 @@ from typing import Any
 from bench.client import resolve_model, stream_chat_completion
 
 
+def _sanitize_model_id(model_id: str) -> str:
+    """Replace local model directory / repo absolute paths in reported model IDs (INTERFACE.md I6 / R07)."""
+    from bench.eval import sanitize_server_args
+
+    return sanitize_server_args(model_id)
+
+
 def percentile(values: list[float], p: float) -> float | None:
     if not values:
         return None
@@ -212,7 +219,7 @@ def run_api_benchmark(
 
     return {
         "mode": "api",
-        "model": resolved_model,
+        "model": _sanitize_model_id(resolved_model),
         "base_url": base_url,
         "max_tokens": max_tokens,
         "created_at": dt.datetime.now(dt.timezone.utc).astimezone().isoformat(),

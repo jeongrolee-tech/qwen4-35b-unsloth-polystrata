@@ -1,0 +1,71 @@
+{
+  "mode": "api",
+  "model": "<QWEN4_GGUF_DIR>/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+  "base_url": "http://127.0.0.1:8081/v1",
+  "max_tokens": 128,
+  "created_at": "2026-12-21T10:44:08.522859+09:00",
+  "runs": [
+    {
+      "prompt": "short#1",
+      "prompt_chars": 120,
+      "prompt_tokens": 54,
+      "output_tokens": 101,
+      "ttft_ms": 88.496,
+      "ttft_s": 0.088,
+      "total_ms": 3134.889,
+      "decode_ms": 3046.394,
+      "decode_tok_s": 32.83,
+      "overall_tok_s": 32.22,
+      "vram_peak_gib": 3.51,
+      "finish_reason": "stop"
+    },
+    {
+      "prompt": "short#2",
+      "prompt_chars": 120,
+      "prompt_tokens": 54,
+      "output_tokens": 101,
+      "ttft_ms": 106.7,
+      "ttft_s": 0.107,
+      "total_ms": 2584.138,
+      "decode_ms": 2477.438,
+      "decode_tok_s": 40.36,
+      "overall_tok_s": 39.08,
+      "vram_peak_gib": 3.51,
+      "finish_reason": "stop"
+    },
+    {
+      "prompt": "medium#1",
+      "prompt_chars": 2000,
+      "prompt_tokens": 397,
+      "output_tokens": 128,
+      "ttft_ms": 6781.936,
+      "ttft_s": 6.782,
+      "total_ms": 10890.265,
+      "decode_ms": 4108.329,
+      "decode_tok_s": 30.91,
+      "overall_tok_s": 11.75,
+      "vram_peak_gib": 3.51,
+      "finish_reason": "length"
+    },
+    {
+      "prompt": "medium#2",
+      "prompt_chars": 2000,
+      "prompt_tokens": 397,
+      "output_tokens": 128,
+      "ttft_ms": 108.616,
+      "ttft_s": 0.109,
+      "total_ms": 3737.861,
+      "decode_ms": 3629.245,
+      "decode_tok_s": 34.99,
+      "overall_tok_s": 34.24,
+      "vram_peak_gib": 3.51,
+      "finish_reason": "length"
+    }
+  ],
+  "summary": {
+    "ttft_ms_p50": 107.658,
+    "ttft_ms_p95": 5780.938,
+    "decode_tok_s_mean": 34.77,
+    "vram_peak_gib": 3.51
+  }
+}
