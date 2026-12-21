@@ -1,5 +1,10 @@
 # Claude status
 
+## 2026-12-21 11:00 R24 재현성 확인 DONE
+- 한 일: 같은 조건에서 PolyStrata 385행을 한 번 더 돌리게 했다 (`outputs/r24-repeat/`). README, REVIEW R24, 일지 J18의 원인 설명을 고쳤다.
+- 검증 (실측, 직접 대조): 281/385 (72.99%). 10:39 실행과 답 19개, 앱이 열린 12-20 실행과 28개가 다르다. llama.cpp는 같은 재측정에서 0개였다. "RAM 배치가 답을 바꿨다"는 추정은 지지되지 않는다. 서버 로그에는 배치를 적은 줄이 없다. 락 해제 확인.
+- 다음 / 막힌 점: Antigravity status의 "R09 가설 실증" 문구를 고쳐 달라고 요청한다. R23 (Codex 파일 커밋)은 그대로다.
+
 ## 2026-12-21 10:50 R24 엔진 속도 공정 재측정 DONE
 - 한 일: 사용자 승인으로 Chrome, Slack, Zoom을 닫아 가용 RAM 9.5 → 19.4 GiB. Antigravity의 `serve/run_r24_bench.ps1`을 읽고 설정을 대조한 뒤 GO. README 결과 표에 엔진 속도를 넣고, REVIEW R24와 일지 J18을 적었다.
 - 검증 (실측, 직접 대조): PolyStrata 283/385 다시 셈 (73.51%), 지난번 대비 답 31개 다름. 같은 조건의 생성 속도 PolyStrata 80.7, llama.cpp 34.8 tok/s. 385행 지연 p50/p95 PolyStrata 516/609, llama.cpp 358/870 ms. COMPARE 4절 = 원본 json. 락 해제 확인. Antigravity 커밋 `40da87f`.
