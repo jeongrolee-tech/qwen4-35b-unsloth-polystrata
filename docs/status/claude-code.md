@@ -1,5 +1,10 @@
 # Claude status
 
+## 2026-12-21 10:50 R24 엔진 속도 공정 재측정 DONE
+- 한 일: 사용자 승인으로 Chrome, Slack, Zoom을 닫아 가용 RAM 9.5 → 19.4 GiB. Antigravity의 `serve/run_r24_bench.ps1`을 읽고 설정을 대조한 뒤 GO. README 결과 표에 엔진 속도를 넣고, REVIEW R24와 일지 J18을 적었다.
+- 검증 (실측, 직접 대조): PolyStrata 283/385 다시 셈 (73.51%), 지난번 대비 답 31개 다름. 같은 조건의 생성 속도 PolyStrata 80.7, llama.cpp 34.8 tok/s. 385행 지연 p50/p95 PolyStrata 516/609, llama.cpp 358/870 ms. COMPARE 4절 = 원본 json. 락 해제 확인. Antigravity 커밋 `40da87f`.
+- 다음 / 막힌 점: PolyStrata 답이 RAM 배치 때문에 바뀌는지 가르려면 같은 조건에서 한 번 더 돌린다 (사용자 결정). R23 (Codex 파일 커밋)은 그대로다.
+
 ## 2026-12-21 03:10 R20 해결 · R23 절반
 - 한 일: Codex의 R20 결과와 Antigravity의 커밋 `1670cce`를 확인했다.
 - 검증 (실측, 직접 실행): `train/export_only.py`를 다시 돌리면 GGUF SHA-256 `ae9c375d…`가 같고, 기존 GGUF와 manifest의 해시가 실행 전후로 같다. `tests/train` 9, `train` 11 통과. `1670cce`는 31개 파일이 모두 Antigravity 경로이고, 사용자 경로, 비밀값, 큰 파일이 없다.

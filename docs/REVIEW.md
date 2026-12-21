@@ -58,7 +58,7 @@
 | [R06](#r06) | 높음 | 학습 (Kaggle) | 노트북을 한 번도 돌리지 않았다. 36GB 업로드를 전제하고, 자리표시자가 비어 있고, `pip install -U`를 쓴다 | Codex |
 | [R07](#r07) | 높음 | 공개 | 사용자 이름이 든 절대 경로가 커밋 대상 파일 4개에 있다 | Antigravity |
 | [R08](#r08) | 중간 | 평가 | 픽스처 실행이 `eval_id=B0-polystrata-base`로 기록돼 COMPARE.md에 B0가 두 줄이다 | Antigravity |
-| [R09](#r09) | 중간 | 측정 | B0 속도는 가용 RAM 0.49 GiB에서 쟀다. `--cold-q2-lut`는 손실 압축이다 | Antigravity |
+| [R09](#r09) | 중간 | 측정 | B0 속도는 가용 RAM 0.49 GiB에서 쟀다. `--cold-q2-lut`는 손실 압축이다 | Antigravity (재측정함, [R24](#r24)) |
 | [R10](#r10) | 중간 | 학습↔서빙 | 학습 프롬프트와 서버 프롬프트가 토큰 단위로 같은지 확인하지 않았다 | Antigravity, Codex |
 | [R11](#r11) | 중간 | 학습 | 내보내기 경로를 검증하지 않았다 (어댑터 GGUF 저장, `ud-q4_k_xl` 병합 이름) | Codex |
 | [R12](#r12) | 낮음 | 평가 | `.venv-bench`에 jsonschema가 없어서, 손으로 쓴 스키마 사본 (약 115줄)이 실제로 쓰인다 | Antigravity |
@@ -73,6 +73,7 @@
 | [R21](#r21) | 높음 | 서빙 | 한글 경로가 PowerShell 5.1의 네이티브 stdout에서 CP949로 깨져 F2L이 LoRA를 못 찾았다 | Antigravity (수정함) |
 | [R22](#r22) | 중간 | 측정 | B0L과 F2L의 지연이 다른 조건 (앱 열림 / 닫힘)에서 측정됐다 | Antigravity (재측정함) |
 | [R23](#r23) | 낮음 | 협업 | Codex의 새 파일이 아직 Git에 없다 (Antigravity는 커밋함) | 사용자, Codex |
+| [R24](#r24) | 중간 | 측정 | 엔진 속도 비교: PolyStrata만 앱이 열린 상태에서 쟀고, llama.cpp에는 같은 속도 벤치마크가 없었다. PolyStrata 정확도가 가용 RAM에 따라 움직인다 | Antigravity (재측정함) |
 
 ---
 
@@ -549,7 +550,7 @@ TASKS G2의 세 항목을 실제 산출물로 확인했다.
 - `serve/common.ps1`에서 출력 인코딩을 UTF-8로, `PYTHONUTF8=1`로 맞췄다. B0L은 stdout에 한글 경로가 없어서 드러나지 않았다.
 
 <a id="r22"></a>
-### R22. 지연 측정 조건 (중간, Antigravity, 재측정 중)
+### R22. 지연 측정 조건 (중간, Antigravity, 재측정함)
 
 - B0L은 12-20 21:00, 앱이 열린 상태 (가용 RAM 2.5 GiB)에서, F2L은 12-21 03:00, 앱을 닫은 상태 (19.4 GiB)에서 쟀다. COMPARE 2절의 p50 815 → 369 ms는 LoRA 효과가 아니라 조건 차이일 수 있다.
 - 같은 조건에서 B0L을 다시 잰다. 기존 결과는 `outputs/`에 보존한다.
@@ -588,3 +589,26 @@ TASKS G2의 세 항목을 실제 산출물로 확인했다.
 
 - **R20 해결 (직접 실행)**: 복구 코드가 `train/export_only.py`로 옮겨졌다. `python -B train/export_only.py 20261221-0034-night-09842198`을 다시 돌리면 같은 SHA-256 (`ae9c375d…`)의 GGUF를 만들고, 기존 GGUF와 manifest는 바꾸지 않는다 (실행 전후 해시 동일). 밤 실행 워커는 Unsloth를 불러오기 전에 `UNSLOTH_LLAMA_CPP_PATH`를 llama.cpp 소스로, `UNSLOTH_AUTO_INSTALL=0`으로 둔다. 병합 테스트는 rank 32로 합친 ΔW가 두 원래 ΔW를 이어 붙인 것과 같은지 본다. `tests/train` 9개, `train` 11개 통과.
 - **R23 절반**: Antigravity가 `1670cce`로 커밋했다. 31개 파일이 모두 자기 경로이고, 사용자 폴더 경로, 비밀값, 1 MB 넘는 파일, `0.0.0.0` 바인딩이 없다 (직접 확인). Codex는 세션에서 `.git/index.lock` 쓰기가 막혀 커밋하지 못했다. AGENTS.md상 남의 경로는 커밋하지 않으므로, 사용자가 Codex에게 Git 쓰기를 허용하거나 직접 `train/`, `tests/train/`, `configs/train.yaml`, `notebooks/`, `data/processed/`, `docs/status/codex.md`를 커밋해야 한다.
+
+<a id="r24"></a>
+### R24. 엔진 속도 공정 재측정 (중간, Antigravity, 재측정함, 12-21 10:45)
+
+- 문제: PolyStrata B0는 12-20 저녁, 가용 RAM 0.49 GiB에서 쟀다 (R09). llama.cpp는 앱을 닫은 새벽에 쟀고 같은 속도 벤치마크가 없었다. 두 엔진의 속도를 나란히 놓을 수 없었다.
+- 조치: Claude가 Chrome, Slack, Zoom을 닫아 가용 RAM을 9.5에서 19.4 GiB로 늘렸다 (사용자 승인). Antigravity의 `serve/run_r24_bench.ps1`이 시작 전 가용 RAM 19 GiB 이상을 확인하고, PolyStrata 385행 평가와 속도 측정, 같은 API 벤치마크로 llama.cpp 측정을 이어서 했다. 시작 시 가용 RAM 19.52 GiB, 5분 8초. 첫 시도는 PolyStrata를 띄우는 단계에서 "Access is denied"로 멈췄고 두 번째 시도에서 떴다. 첫 시도의 원인은 확인하지 못했다.
+- 결과 (직접 대조, 실측):
+
+  | 항목 | PolyStrata 12-20 (0.49 GiB) | PolyStrata 12-21 (19.5 GiB) | llama.cpp 12-21 |
+  |---|---:|---:|---:|
+  | 정확도 | 71.95% (277) | 73.51% (283) | 68.83% (265) |
+  | 형식이 맞는 비율 | 98.70% | 99.22% | 92.47% |
+  | 385행 지연 p50 / p95 | 1,675 / 2,308 ms | 516 / 609 ms | 358 / 870 ms |
+  | 생성 속도 (API, 4회 평균) | 41.7 tok/s | 80.7 tok/s | 34.8 tok/s |
+  | 생성 속도 (자체, 짧은 / 2,959토큰) | 37.4 / 29.0 tok/s | 78.2 / 78.0 tok/s | |
+  | VRAM 최대 (API) | 6.78 GiB | 7.09 GiB | 3.51 GiB |
+
+- 해석:
+  - 같은 조건에서 PolyStrata의 생성 속도는 llama.cpp의 2.3배다. 분류 답은 3~6토큰이라 385행 지연에는 거의 드러나지 않는다.
+  - llama.cpp의 API TTFT p95 5,781 ms는 4회 중 한 번, 캐시가 빈 상태의 397토큰 프롬프트에서 나온 값이다. 표본이 작아 꼬리 값으로 엔진을 판정하지 않는다.
+  - PolyStrata는 답 31개가 바뀌었다 (틀림→맞음 12, 맞음→틀림 6). llama.cpp는 같은 조건의 재측정에서 0개였다. PolyStrata는 시작할 때의 가용 RAM에 맞춰 전문가를 RAM 사본과 모델 파일 중 어디서 읽을지 정한다 (`docs/DETAILS.md`, `--ram-keep-gib` 절). Antigravity의 12-20 로그 기록에는 그때 RAM에 고정한 전문가가 1,024 MiB뿐이었다고 적혀 있다 (보고). 배치가 바뀌면 계산 경로가 바뀌어 greedy 답도 바뀔 수 있다 (추정).
+  - 각 조건을 한 번씩만 쟀으므로, 1.56 pp가 RAM 때문인지 실행마다 생기는 흔들림인지는 가르지 못했다. 가르려면 같은 조건에서 PolyStrata 385행을 한 번 더 돌려 답이 모두 같은지 본다.
+- G4 판정은 바뀌지 않는다. 학습 전후 비교는 llama.cpp 안에서만 한다 (I6).
