@@ -3,6 +3,24 @@
 최신 항목을 맨 위에. 형식은 AGENTS.md "진행 보고".
 상세 회고·이슈 추적 워크로그: `serve/WORKLOG.md`.
 
+## 2026-12-21 10:59 R24 REPEAT REPRODUCIBILITY CHECK DONE
+- 한 일:
+  - **(0)** R24 1차 실행 서버 로그(`.locks/polystrata-server.{out,err}.log`)를 `outputs/r24/`로 보존.
+  - **(1)~(4)** 시작 시 가용 RAM **`20.39 GiB / 31.43 GiB`** (≥ 19 GiB) 확인 → `.locks/gpu.lock` (`antigravity R24-repeat`) 획득 → `start_polystrata.ps1`(동일 B0 인자) 기동 → `outputs/r24-repeat/B0-polystrata-base/`에 385행 재평가(`3m 32s`, `results/` 미변경) → 서버 종료(PID 34252) → 이번 로그를 `outputs/r24-repeat/`에 복사 → 락 해제.
+- 검증:
+  - **반복 실행 결과 (`outputs/r24-repeat/B0-polystrata-base/`)**:
+    - `n = 385`, **`accuracy = 72.99%` (281/385)**, **`valid_rate = 99.48%` (383/385)**, 지연 `p50 = 505.5 ms / p95 = 592.7 ms`.
+  - **예측 비교 (`results/B0-polystrata-base/` 283/385 vs `outputs/r24-repeat/` 281/385)**:
+    - 바뀐 답 개수: **19 / 385건** (`6 W→R`, `8 R→W`, 순변화 `-2` / `-0.52 pp`, valid `+1`).
+    - (참고: busy `0.49 GiB` 277/385 대비 R24 #1은 `31건`, R24 repeat은 `28건` 차이.)
+  - **두 서버 로그의 전문가 배치 비교 (`third_party/PolyStrata/terminal/strata-qwen4-qwen4-35b-a3b-ud-q4_k_xl.log`)**: **동일하지 않았음**.
+    - R24 #1 (`10:39`, 가용 RAM `19.52 GiB`): VRAM 전문가 **`1,700 / 10,496` (`3.3 GiB`)**, cold Q2 LUT 활성 **`8,796`**, RAM hot budget **`7,973 MiB`** (`15.3 GiB` free for 17.1 GiB), PCIe H2D probe `3.6 GB/s → expert swaps 8`.
+    - R24 repeat (`10:54`, 가용 RAM `20.39 GiB`): VRAM 전문가 **`1,730 / 10,496` (`3.4 GiB`)**, cold Q2 LUT 활성 **`8,766`**, RAM hot budget **`8,697 MiB`** (`16.0 GiB` free for 17.1 GiB), PCIe H2D probe `28.2 GB/s → expert swaps 36`.
+  - **결론**: PolyStrata는 기동 시점의 가용 VRAM/RAM과 PCIe 프로브에 따라 VRAM 전문가 수(`+30`), `--cold-q2-lut` 대상 전문가 수(`-30`), RAM hot budget(`+724 MiB`)을 동적으로 배정한다. `--cold-q2-lut`(2-bit 손실)와 `--tail-skip 4`/`--defer-rank 4`(VRAM 밖 전문가 대상)가 걸려 있어, 같은 서버 세션 내에서는 결정적(A1 10/10 일치)이지만 **서버 재기동 간에는 기동 시 미세한 VRAM/RAM 차이만으로도 전문가 경계가 바뀌어 19건 내외의 경계선 greedy 예측이 달라진다** (약 73.0–73.5% 대역). 반면 `llama.cpp`는 가용 RAM과 무관하게 고정 정밀도(`UD-Q4_K_XL`)를 써 재기동 간 **0/385건** 차이를 보였다.
+  - **상태 확인**: `results/` 변경 0건, `.locks/gpu.lock=False`, `.locks/server.pid=False`.
+- 다음 / 막힌 점:
+  - `docs/status/antigravity.md` 로컬 커밋 (push 미실행).
+
 ## 2026-12-21 10:45 R24 DONE (IDLE-HOST FAIR BENCHMARK)
 - 한 일:
   - Claude `GO` 승인 후 `.\serve\run_r24_bench.ps1` 실행 (시작 시 가용 RAM **`19.52 GiB / 31.43 GiB`** >= 19 GiB 게이트 통과, 총 소요 `5m 8s`).
