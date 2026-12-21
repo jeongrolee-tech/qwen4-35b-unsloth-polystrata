@@ -1,0 +1,13 @@
+seed: 3407
+max_seq_length: 1024
+per_device_batch: 1
+grad_accum: 4
+learning_rate: 0.0002
+warmup_steps: 5
+weight_decay: 0.001
+optim: adamw_8bit
+lora:
+  r: 16
+  alpha: 16
+  dropout: 0
+  target_modules: [q_proj, k_proj, v_proj, o_proj, in_proj_qkv, in_proj_z, out_proj]

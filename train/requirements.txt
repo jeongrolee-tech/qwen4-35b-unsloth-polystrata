@@ -1,0 +1,10 @@
+unsloth>=2026.12.9
+unsloth_zoo
+transformers>=5.18
+gguf>=0.17.0
+tiktoken
+pyyaml
+jsonschema
+psutil
+bitsandbytes
+triton-windows; sys_platform == "win32"
